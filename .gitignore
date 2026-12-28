@@ -4,3 +4,10 @@ dist-single
 *.local
 .DS_Store
 raw
+public/audio
+audio/.cache
+audio/.models
+server/.state
+server/.env
+__pycache__
+.venv
