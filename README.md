@@ -1,17 +1,17 @@
 # College Basketball Coach: Legacy Simulator
 
-A Division I coaching career that runs entirely in the browser. 365 teams, 32 conferences, year-round recruiting, an NIL and portal economy, the 76-team tournament, and live 3D games. No server. Careers save to `localStorage` and export as JSON.
+A Division I coaching career that runs entirely in the browser. 365 teams, 32 conferences, year-round recruiting, injuries and a medical staff, an NIL and portal economy, conference realignment, the 76-team tournament with the NIT and the Crown, and live 3D games with a voiced broadcast. No server needed. Careers save to `localStorage` and export as JSON.
 
 ## Run it
 
-Needs Node 20 or newer.
+Needs Node 22.12 or newer.
 
 ```bash
 npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck, then write dist/
 npm run preview    # serve the production build
-npm test           # 21 tests, about 20 seconds
+npm test           # 32 tests, about 75 seconds
 ```
 
 ## Put it on GitHub Pages
@@ -24,6 +24,10 @@ npm test           # 21 tests, about 20 seconds
 
 The workflow also runs every morning. It pulls the latest rosters, stats and results before building, so "start today" stays in step with the real season.
 
+**Broadcast audio**
+
+The recordings are not in the repository. The "Build broadcast audio" workflow makes them and stores one file on a release named `audio-pack`; the deploy workflow unpacks it. It runs when anything in `audio/` or the rosters changes, and you can start it from the Actions tab. The first run takes a while because it records about 7,000 clips. Later runs only record what changed. Until it finishes, games run with captions and no announcers.
+
 **Without Actions**
 
 ```bash
@@ -35,7 +39,11 @@ Then set Pages to deploy from the `gh-pages` branch. `vite.config.ts` uses `base
 ## Project layout
 
 ```
-.github/workflows/deploy.yml   build, refresh data, publish
+.github/workflows/deploy.yml        build, refresh data, publish
+.github/workflows/build-audio.yml   record voices, render music, store the pack
+audio/                         line sheets, pronunciation rules, voice, music and crowd builders
+server/                        optional Python booth that writes and speaks lines live
+schema/                        the event format shared by the page and the server
 scripts/update-data.mjs        season feed to JSON
 src/
   App.tsx  main.tsx  index.css
@@ -61,7 +69,16 @@ src/
     CourtAudio.ts              Web Audio effects
     BroadcastView.ts           Three.js scene, crowd, cameras
     ratings.ts
+  broadcast/
+    booths.ts lines.ts         two crews and everything they can say
+    commentary.ts schema.ts    line picker and event format
+    BroadcastDirector.ts       turns plays into calls, graphics, music and replays
+    BroadcastAudioManager.ts   voice queue and ducking
+    CrowdIntensityController.ts ArenaEffectsController.ts MusicDirector.ts
+    voices.ts                  live server link and in-browser voice
+    studio.ts                  halftime, postgame, Selection Sunday, call-in show
   career/
+    injuries.ts transfers.ts realign.ts media.ts arenas.ts lines.ts
     newGame.ts                 the three starting points
     advance.ts                 daily clock, postseason, phase changes
     league.ts                  records, NET, RPI, quadrants, poll
@@ -84,9 +101,57 @@ Measured on a two-core cloud machine:
 | Three-point percentage | 34.5 | 35.1 |
 | Free throws attempted | 20.2 | 21.5 |
 
-A full regular season (5,692 games in the test) takes under a second. League tournaments, the NCAA Tournament and the NIT bring a year to about 6,100 games.
+A full regular season (5,692 games in the test) takes under a second. League tournaments, the NCAA Tournament, the NIT and the Crown bring a year to about 6,100 games.
 
 In the live game, the formula decides make or miss at release. The solver then launches a real ball at the center of the rim or at the iron, and the scoreboard only counts a ball that physically drops through.
+
+## Broadcast
+
+Two invented networks share the schedule. Midweek Hoops has a measured crew and a sideline reporter. Weekend Tip has the loud one, plus every tournament game. Rename both in Settings.
+
+Lines come from three places, best one first:
+
+1. **Your server**, if it is running (below).
+2. **A voice model in the browser.** Settings, then Sound and announcers. About 92 MB, downloaded once. Analysis is then written and spoken fresh.
+3. **Recorded clips.** A play call is a surname, a call and a tail joined together, and the game remembers which full calls have aired. Recorded analysis is a fixed set of lines, played in rotation.
+
+News stories, posts and written analysis are checked against every line already used in that career, so none comes up twice.
+
+To fix a name, add it to `audio/overrides.json` as `"Nwakamma": "Wah-kah-mah"` and push. Names are spelled by rule and have not been checked by hand.
+
+To build audio on your own machine you need Python 3.10 or newer and ffmpeg:
+
+```bash
+pip install -r audio/requirements.txt && pip install --no-deps tinysoundfont
+python audio/build_voice.py record      # add --only lines for a quick start
+python audio/build_voice.py pack
+python audio/build_music.py all && python audio/build_crowd.py && python audio/pronounce.py
+```
+
+### Live server
+
+```bash
+pip install -r server/requirements.txt
+python server/app.py
+```
+
+Then open Settings in the game and connect to `ws://localhost:8000/ws/commentary`. Chrome and Edge may ask to let the site reach your local network. Safari blocks a local server from an https page, so use Chrome, Edge or Firefox, or run the game with `npm run dev`.
+
+| Variable | What it does |
+|---|---|
+| `GEMINI_API_KEY` | Writes lines with Gemini. Stays on your computer. |
+| `GEMINI_MODEL` | Default `gemini-3.5-flash-lite` |
+| `OLLAMA_MODEL` | Writes lines with a model you have in Ollama |
+| `ALLOW_ORIGINS` | Sites that may connect. Default `https://cdechoch.github.io` |
+| `HOST`, `PORT` | Default `127.0.0.1` and `8000` |
+
+With no model set, it speaks lines the game writes. Endpoints: `WS /ws/commentary`, `POST /api/recap`, `POST /api/selection-sunday`, `POST /api/dynasty-radio`. Events are checked against `schema/commentary-event.schema.json`.
+
+## Logos
+
+The game draws its own crest for each school and league. To use images you have, open Settings, then Logos and networks, and pick the files. Name each one after the school, its abbreviation, the conference or the network. They are kept in that browser and never uploaded, so do not add them to the repository.
+
+Arena photos and descriptions load from Wikipedia and Wikimedia Commons when you open an arena, with credit shown beside them.
 
 ## Data
 
@@ -126,6 +191,11 @@ Recruiting classes are generated. Real high school prospects are mostly minors, 
 
 ## Rules worth knowing
 
+- **Injuries.** Nineteen types. The medical grade is mostly the head athletic trainer and partly the assistants. It sets how long players are out, how tight the estimate is and how much a serious injury takes away. Playing hurt lowers ability that night, risks something worse, and can cost speed and durability for good.
+- **Transfers.** Follows the Protect College Sports Act as reported in December 2026: one free transfer, then a year out for each one after it unless the player graduated or his head coach left. The game assumes the Act is signed on January 4, 2027. The Act's exceptions for a dropped sport and for safety cases are not simulated. From 2029-30 a roster may hold two international players.
+- **Realignment.** Leagues trade members each spring. Yours may get an invitation, and you decide.
+- **Leaving early.** NBA Draft, overseas, career-ending injury, and a few rare reasons that only apply to players the game created.
+- **NIT and Crown.** Twenty-four teams and eight teams, on the 2027 formats.
 - **NIL.** Budgets, retention prices, poaching triggers, discounts and portal limits follow the tier tables in `src/career/nil.ts`. In-season recruit offers draw on a projection of next year's pool, because this year's points vanish at tipoff.
 - **Support staff.** Bronze to Platinum cost 8 to 42 points for one year and take 2 to 8 points off every returning player's ask.
 - **Schedule.** The regular season caps at 32 games, the NCAA limit since 2026-27.
@@ -135,4 +205,11 @@ Recruiting classes are generated. Real high school prospects are mostly minors, 
 
 ## Before you make it public
 
-This is an unofficial fan project. School names are used to identify teams, and no logos are included. The bundled rosters name real college athletes. If you plan to share the site widely or earn money from it, check the name, image and likeness side first, or ship with "Real 2026-27 rosters" off.
+This is an unofficial fan project. School names are used to identify teams, and no official logos are included. The bundled rosters name real college athletes. The game never writes a post or quote for them; fans, teams and invented reporters talk about them instead. If you plan to share the site widely or earn money from it, check the name, image and likeness side first, or ship with "Real 2026-27 rosters" off.
+
+## Credits
+
+- Season data: sportsdataverse/hoopR-mbb-data, CC BY 4.0
+- Voices: Kokoro-82M, Apache 2.0, through kokoro-onnx and kokoro-js
+- Instruments: GeneralUser GS by S. Christian Collins
+- Arena text and photos: Wikipedia and Wikimedia Commons contributors, licensed as shown in the game
