@@ -1,0 +1,481 @@
+{
+"pbp": {
+"N_THREE": [
+"for three... got it!",
+"from the wing... good!",
+"lets it fly... yes!",
+"buries the triple.",
+"knocks down the three.",
+"from the corner... bang!",
+"steps into it... and hits!",
+"rises from deep... count it.",
+"catch and shoot... nothing but net.",
+"has it from long range.",
+"pulls the trigger... it's good.",
+"splashes it home from out top.",
+"cashes in from beyond the arc.",
+"with a hand in his face... still good!",
+"drills another long one.",
+"gets the clean look... and makes it.",
+"from twenty-five feet... good!",
+"fires away... it falls.",
+"rattles it in from three.",
+"sets his feet and sinks it.",
+"from straight away... he got it.",
+"off the kick-out... good for three."
+],
+"THREE": [
+"For three... that'll do it.",
+"Open look... and it's down.",
+"Deep three... yes, sir.",
+"From long range... he connects.",
+"The three-ball is good.",
+"Kick-out, three, good.",
+"Way out there... and it drops.",
+"Nobody on him... and he makes them pay.",
+"Up from deep... pure.",
+"That one is good for three."
+],
+"N_JUMPER": [
+"pulls up... and hits.",
+"from fifteen... good.",
+"knocks down the jumper.",
+"off the glass and in.",
+"stops, pops, and scores.",
+"fades away... it's good.",
+"rises from the elbow... got it.",
+"with the soft touch.",
+"in the mid-range... good.",
+"creates some space and makes it.",
+"turns, shoots, scores.",
+"has the pull-up going.",
+"from the baseline... yes.",
+"gets the bounce and the bucket."
+],
+"N_LAYUP": [
+"lays it in.",
+"all the way to the rim... good.",
+"finishes at the glass.",
+"slips inside for two.",
+"scoops it up and in.",
+"gets to the cup and scores.",
+"through the contact... and it goes.",
+"with the left hand... good.",
+"cuts, catches, and finishes.",
+"drops it over the front of the rim.",
+"right down the lane for two.",
+"beats his man and lays it home.",
+"off the drive... it's in.",
+"gets the easy one inside."
+],
+"N_DUNK": [
+"throws it down!",
+"with the slam!",
+"hammers it home!",
+"takes off... and dunks it!",
+"down the lane... oh, what a finish!",
+"rocks the rim!",
+"two hands, and he means it!",
+"goes up and gets it... slam!",
+"with a big flush!",
+"puts it down with force!"
+],
+"DUNK": [
+"Oh! Right on top of the rim!",
+"He went up and never came down!",
+"That one shook the whole basket!",
+"A thunderous finish inside!",
+"Look out below!",
+"He put everything he had into that one!"
+],
+"N_BLOCK": [
+"sends it back!",
+"says no!",
+"gets all ball on the block.",
+"rejects it!",
+"swats it away.",
+"was waiting on that one.",
+"comes over and erases it.",
+"with the big stuff inside."
+],
+"N_STEAL": [
+"picks his pocket.",
+"reads it and takes it away.",
+"with the steal.",
+"jumps the lane and has it.",
+"gets a hand in there and comes out with it.",
+"strips it clean.",
+"takes it the other way.",
+"anticipated that perfectly."
+],
+"TURNOVER": [
+"Thrown away. That's a turnover.",
+"And he loses the handle.",
+"Out of bounds. They give it right back.",
+"Nobody home on that pass.",
+"A careless one there.",
+"That's a giveaway."
+],
+"N_FOUL": [
+"gets whistled.",
+"is called for the foul.",
+"reaches in, and they caught him.",
+"picks up a foul.",
+"got there late.",
+"sends him to the line.",
+"can't believe the call."
+],
+"FOULS_2": [
+"That's two on him.",
+"His second foul.",
+"Two personals now, and that's a problem."
+],
+"FOULS_3": [
+"That's his third.",
+"Three fouls on him now.",
+"Number three, and the bench is thinking about it."
+],
+"FOULS_4": [
+"That is four! One more and he's done.",
+"His fourth foul. That changes everything.",
+"Four on him now, and he has to be careful."
+],
+"FOULS_5": [
+"And that's five. He is finished for the night.",
+"He has fouled out. That's a big loss.",
+"That's his last one. He heads to the bench for good."
+],
+"N_FT_MAKE": [
+"makes the free throw.",
+"hits at the line.",
+"sinks it.",
+"calmly knocks it down.",
+"converts at the stripe."
+],
+"N_FT_MISS": [
+"can't convert.",
+"leaves it short.",
+"rims it out at the line.",
+"misses the free throw.",
+"leaves a point out there."
+],
+"N_OREB": [
+"keeps it alive!",
+"with the offensive board.",
+"gets the second chance.",
+"goes up in traffic and grabs it.",
+"outworks everybody for that one."
+],
+"N_MISS": [
+"can't get it to go.",
+"misses.",
+"leaves it short.",
+"off the back iron.",
+"no good.",
+"front rim, no.",
+"had a look and missed it.",
+"in and out."
+],
+"SHOTCLOCK": [
+"Shot clock violation! Great defense.",
+"They couldn't get one off in time.",
+"The horn sounds. That's a violation."
+],
+"T_TIMEOUT": [
+"calls timeout.",
+"wants to talk about it.",
+"takes a timeout.",
+"needs a breather."
+],
+"TIP": [
+"And we are underway!",
+"The ball is up, and here we go.",
+"Controlled off the tip, and we're off and running.",
+"Here we go from midcourt."
+],
+"HALF": [
+"That's the half.",
+"And we've reached halftime.",
+"The horn sounds, and we go to the break.",
+"Twenty minutes down, twenty to play."
+],
+"SECOND": [
+"Back underway in the second half.",
+"Here comes the second half.",
+"Second half is live."
+],
+"OT": [
+"We're going to overtime!",
+"Forty minutes was not enough!",
+"Five more minutes. Overtime!"
+],
+"RUN": [
+"What a run we're seeing.",
+"They have caught fire.",
+"This has turned in a hurry.",
+"Everything is going down right now.",
+"They can't miss, and the other side can't score."
+],
+"TIE": [
+"And we're all tied up.",
+"Tie game!",
+"We're even again.",
+"All square once more."
+],
+"LEADCHANGE": [
+"And there's a lead change.",
+"They take the lead!",
+"A new leader.",
+"Back in front!"
+],
+"CRUNCH": [
+"Under two minutes to play.",
+"Every possession counts now.",
+"This is winning time.",
+"We are inside two minutes, and it's a one-possession kind of night."
+],
+"CLUTCH_MAKE": [
+"He made it! With the game on the line!",
+"Oh, what a shot! Are you kidding me?",
+"Got it! What a moment for this young man!",
+"It's good! The place is coming apart!"
+],
+"BUZZER": [
+"At the horn... it's good! It is good!",
+"For the win... yes! He did it! He did it!",
+"Got it at the buzzer! Unbelievable!"
+],
+"FINAL_CLOSE": [
+"It's over! What a game that was!",
+"And that will do it. They survive!",
+"The final horn, and somebody can finally breathe."
+],
+"FINAL_EASY": [
+"That's your final, and it was never really in doubt.",
+"The clock runs out on a comfortable win.",
+"And that's that. A dominant night."
+],
+"FINAL_UPSET": [
+"The upset is complete! What a night!",
+"They did it! Nobody saw this coming!",
+"Write it down! The underdog wins it!"
+],
+"INJURY": [
+"And we've got a player down.",
+"He's hurt. The trainer is coming out.",
+"He came down wrong, and he's staying down.",
+"Hold on. He is not getting up right away."
+],
+"SUB": [
+"A new man checks in.",
+"Substitution on the floor.",
+"Fresh legs coming in.",
+"They go to the bench."
+],
+"INTRO": [
+"Hello again, everybody, and welcome to Midweek Hoops.",
+"Good evening, and welcome to college basketball on a school night.",
+"It's a full house, it's a big one, and we're glad you're with us."
+],
+"T_LEADS": [
+"leads it.",
+"in front.",
+"on top.",
+"has the lead."
+],
+"T_RUN": [
+"is on a run.",
+"has all the momentum.",
+"has it rolling right now."
+],
+"T_BALL": [
+"has the ball.",
+"will bring it up.",
+"looks to answer."
+],
+"PTS_TAIL": [
+"points for him now.",
+"points and counting.",
+"for him tonight.",
+"points in this one.",
+"and he's not done."
+],
+"A_FROM": [
+"off the feed from",
+"set up by",
+"nice look from",
+"and credit"
+],
+"TIED_AT": [
+"We're tied at",
+"It's all even at",
+"Knotted up at"
+],
+"RUN_TAIL": [
+"It's a big run now.",
+"And the run continues.",
+"And they need a stop."
+],
+"Q_OPEN": [
+"Good ball movement here.",
+"They'll work it around.",
+"Looking for an opening.",
+"Ten to shoot.",
+"Swings it to the weak side.",
+"They set it up again."
+],
+"N_CHECK": [
+"checks in.",
+"comes off the bench.",
+"is back in the game."
+]
+},
+"color": {
+"THREE": [
+"That's great footwork. He was ready before the ball got there.",
+"You leave a shooter like that open, you deserve what you get.",
+"The extra pass made that whole play.",
+"That starts with the drive. Two defenders went with the ball.",
+"He never hesitated. That's a shooter who trusts his work.",
+"Watch the screen here. That's what freed him up.",
+"I love the confidence. He'd take that one again tomorrow.",
+"They helped one step too far, and he punished it.",
+"Same action as before, different answer from the shooter.",
+"He was a step off the line and it did not matter one bit."
+],
+"INSIDE": [
+"You can't let him turn that corner.",
+"Nobody rotated. That is a coach's nightmare.",
+"That's a strong finish through a body.",
+"He got his shoulder past the hip, and it was over.",
+"The spacing opened that lane up for him.",
+"That's a simple cut, and nobody talked.",
+"Get it to the rim and good things happen.",
+"Great patience. He waited for the big man to commit."
+],
+"DUNK": [
+"Oh my! You bring your popcorn for plays like that!",
+"That's going to be on every phone in the building!",
+"You feel that one in the cheap seats!",
+"I hope somebody checked the bolts on that backboard!",
+"That's what a runway looks like, folks!"
+],
+"JUMPER": [
+"That mid-range game is a lost art, and he's found it.",
+"Good balance, good lift, good shot.",
+"He got to his spot. That's what the good ones do.",
+"The defender went under, and he said thank you."
+],
+"BLOCK": [
+"Timing, timing, timing.",
+"He baited him into that shot.",
+"That's a shot you think about the next three times you drive.",
+"He never left his feet early. That's coaching."
+],
+"STEAL": [
+"He was reading the passer's eyes the whole way.",
+"You can't float that pass against this kind of length.",
+"That's lazy with the ball, and they'll hear about it on film day.",
+"Active hands. They've been doing that all night."
+],
+"TURNOVER": [
+"You can't give away possessions on this level.",
+"That's a decision made too late.",
+"Too much one-on-one, not enough movement.",
+"Slow down. There was plenty of time there."
+],
+"FOUL": [
+"He's got to move his feet there.",
+"That's a tough one, but they'll call it every time.",
+"You can't bail a shooter out like that.",
+"Smart to attack. Put the pressure on the officials."
+],
+"FOULTROUBLE": [
+"This is where your bench has to earn its scholarship.",
+"Do you sit him, or do you trust him? That's the hardest call a coach makes.",
+"Watch them go right at him now. I certainly would.",
+"He's too important to be picking up that kind of foul."
+],
+"RUN": [
+"Somebody needs to stop the bleeding.",
+"Call a timeout, coach. You need one.",
+"This crowd is worth six points right now.",
+"It's contagious. One goes in, and the rim looks like the ocean.",
+"Defense started this. The scoring is just the reward."
+],
+"TIMEOUT": [
+"I'd expect something to the rim out of this huddle.",
+"He's not happy, and I don't blame him.",
+"This is a teaching timeout. Get your spacing, get your matchups.",
+"Look for a quick hitter here. They've had this play in the bag all night.",
+"They need to settle down and get back to what works."
+],
+"CLOSE": [
+"This is why you play the schedule you play.",
+"Somebody is going to be a hero here.",
+"Now you find out who wants the ball.",
+"I would not want to be guarding anybody on this floor right now.",
+"Free throws. It always comes down to free throws."
+],
+"BLOWOUT": [
+"This one got away from them early.",
+"You still coach every possession. These habits matter in March.",
+"It's a good night to find out about your bench.",
+"I'd be on my young guys to finish the right way."
+],
+"HALF": [
+"Rebounding is the story for me so far.",
+"The team that takes care of the ball in the second half wins this.",
+"I want to see which coach adjusts first.",
+"Neither side has played its best twenty minutes yet."
+],
+"INJURY": [
+"You hate to see that. You really do.",
+"Let's give him a moment. He's a tough kid.",
+"They'll take their time with him, as they should.",
+"That changes the rotation in a hurry."
+],
+"UPSET": [
+"Nobody told them they were supposed to lose!",
+"This is what makes this sport the best there is.",
+"They are playing loose, and the favorite is playing tight."
+],
+"GENERAL": [
+"I'm watching the glass. That's where this game is being decided.",
+"The ball is sticking a little bit on that end.",
+"I like the pace of this game.",
+"Good teams win the four minutes after halftime. Remember that.",
+"Conference play teaches you who you are.",
+"This is a well-coached basketball game.",
+"Somebody has to make a shot from the outside to open this up.",
+"You see how loud it is? That's a sixth man in there.",
+"Look at the bench. Everybody is locked in.",
+"This is the kind of game that gets lost in the box score.",
+"They are trading body blows right now.",
+"The first team to string together three stops takes control."
+]
+},
+"sideline": {
+"INJURY": [
+"The training staff is taking a look at him on the bench right now. We'll pass along word as soon as we have it.",
+"He walked off under his own power. They're going to test it out behind the bench.",
+"I'm told they are heading back to the locker room for a closer look."
+],
+"HUDDLE": [
+"I was listening in on that huddle, and the message was simple. Get back on defense.",
+"The coach told his guards to stop settling and get to the paint.",
+"He told them, forget the score, win the next four minutes.",
+"It was loud in that huddle. He wants to see more fight on the boards."
+],
+"HALF": [
+"I caught up with the coach heading in. He said they have to take better care of the basketball.",
+"At the half, the coach told me he liked the effort, just not the execution.",
+"The coach said it plainly. Too many second chances."
+],
+"ATMOSPHERE": [
+"Down here you can barely hear the whistle. This place is alive.",
+"The student section has been lined up since this afternoon.",
+"I'm ten feet from the bench and I still have to shout."
+]
+}
+}
