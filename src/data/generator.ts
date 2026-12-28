@@ -1,0 +1,76 @@
+import { Rng, clamp, hashSeed } from '../lib/rng';
+import { BASE, HEIGHT, WEIGHT, fitOvr } from '../sim/ratings';
+import { CITIES, FIRST, INTL, LAST, TAKEN } from './names';
+import { POSITIONS, type Pos, type RecruitRow, type RosterRow, type TeamInfo } from './types';
+
+export function personName(rng: Rng): string { let n = ''; do n = `${rng.pick(FIRST)} ${rng.pick(LAST)}`; while (TAKEN.has(n)); return `${n}${rng.chance(0.045) ? rng.pick([' Jr.', ' III', ' II']) : ''}`; }
+export function hometown(rng: Rng): string { const c = rng.weighted(CITIES, (x) => x[2]); return `${c[0]}, ${c[1]}`; }
+
+/** Archetypes push two or three skills up and others down, so equal overalls play differently. */
+const TYPES: Record<Pos, [string, number[], number[]][]> = {
+  PG: [['Floor general', [5, 6, 17], [3]], ['Scoring guard', [2, 3, 0], [6]], ['Pest', [9, 11, 14], [3, 2]], ['Slasher', [0, 1, 14], [3]]],
+  SG: [['Sniper', [3, 4, 2], [9, 1]], ['Two-way wing', [9, 11, 13], [5]], ['Slasher', [0, 1, 14], [3, 4]], ['Shot creator', [2, 5, 0], [9]]],
+  SF: [['3-and-D', [3, 9], [5, 7]], ['Slasher', [0, 1, 14], [3]], ['Point forward', [5, 6, 17], [10]], ['Glue forward', [13, 9, 18], [2]]],
+  PF: [['Stretch four', [3, 2, 4], [7, 12]], ['Post scorer', [7, 0, 15], [3]], ['Energy big', [12, 13, 1], [3, 4]], ['Point big', [6, 5, 17], [10]]],
+  C: [['Rim protector', [10, 8, 13], [4, 7]], ['Post scorer', [7, 0, 4], [10]], ['Stretch five', [3, 2, 4], [12, 8]], ['Glass cleaner', [12, 13, 15], [2, 4]]],
+};
+export interface Made { name: string; pos: Pos; ht: number; wt: number; home: string; r: number[]; type: string }
+export function makePlayer(rng: Rng, pos: Pos, ovr: number, intl = false): Made {
+  const ht = Math.round(clamp(HEIGHT[pos] + rng.norm() * 1.4, 69, 88)); const wt = Math.round(WEIGHT[pos] + (ht - HEIGHT[pos]) * 5 + rng.norm() * 11);
+  const [type, up, down] = rng.pick(TYPES[pos]);
+  const raw = BASE[pos].map((b, i) => b + rng.norm() * 4.2 + (up.includes(i) ? rng.range(5, 11) : 0) - (down.includes(i) ? rng.range(5, 11) : 0));
+  raw[14] -= (ht - HEIGHT[pos]) * 1.4; raw[15] += (wt - WEIGHT[pos]) * 0.2; raw[4] = clamp(raw[4] + (raw[3] - BASE[pos][3]) * 0.4, 42, 94);
+  let name: string, home: string;
+  if (intl) { const c = rng.pick(INTL); name = `${rng.pick(c.first)} ${rng.pick(c.last)}`; home = `${rng.pick(c.cities)}, ${c.country}`; } else { name = personName(rng); home = hometown(rng); }
+  return { name, pos, ht, wt, home, r: fitOvr(raw, pos, ovr), type };
+}
+export function rollPot(rng: Rng, lean = 0): number { const x = rng.next() * 100 - lean * 8; return x < 7 ? 4 : x < 30 ? 3 : x < 68 ? 2 : x < 91 ? 1 : 0; }
+
+const SHAPE: Pos[] = ['PG', 'PG', 'SG', 'SG', 'SG', 'SF', 'SF', 'SF', 'PF', 'PF', 'PF', 'C', 'C'];
+/** Deterministic 13-man roster scaled to the program's strength rating. Same seed, same players. */
+export function generateRoster(team: TeamInfo, seed: number): RosterRow[] {
+  const rng = new Rng(hashSeed(seed, 'roster', team.id)); const mean = 67.5 + (team.rating * 0.6 + (team.prestige - 50) * 0.16) * 0.55; const nums = new Set<number>();
+  const slots = rng.shuffle([5.5, 4, 3, 2, 1, 0, -1, -2.5, -4, -5.5, -7, -8, -9]);
+  return SHAPE.map((pos, i) => {
+    const p = makePlayer(rng, pos, clamp(mean + slots[i] + rng.norm() * 1.5, 44, 93)); const senior = slots[i] > 0 ? 0.35 : 0.15; const yr = rng.chance(senior) ? 4 : rng.int(1, 3 + (rng.chance(0.4) ? 1 : 0));
+    let n = 0; do n = rng.int(0, 55); while (nums.has(n) || n % 10 > 5); nums.add(n);
+    return [p.name, pos, n, p.ht, p.wt, yr, p.home, p.r.map((x) => String(Math.min(99, x)).padStart(2, '0')).join(''), rollPot(rng), 0];
+  });
+}
+
+export type RecruitKind = 'HS' | 'JUCO' | 'INT';
+export interface Recruit {
+  id: number; cls: number; kind: RecruitKind; name: string; pos: Pos; ht: number; wt: number; home: string; stars: number; rank: number;
+  /** Ratings on the day he enrolls. */
+  r: number[]; ovr: number;
+  /** Potential as scouts see it, 0 to 4. The enrolled grade can land one letter either side. */
+  pot: number; type: string; yr: number;
+  /** What moves him, 0 to 1 each. */
+  wants: { prestige: number; home: number; minutes: number };
+  real?: 1; committed?: string;
+}
+export const CLASS_SIZE = 820; export const JUCO_SIZE = 110; export const INTL_SIZE = 70;
+const POS_W: [Pos, number][] = [['PG', 20], ['SG', 24], ['SF', 22], ['PF', 19], ['C', 15]];
+
+/** One graduating class: high school seniors, plus the JUCO and international pools that open late. */
+export function generateClass(cls: number, seed: number, real: RecruitRow[] = []): Recruit[] {
+  const rng = new Rng(hashSeed(seed, 'class', cls)); const out: Recruit[] = [];
+  const wants = () => ({ prestige: rng.next(), home: rng.next(), minutes: rng.next() });
+  for (let i = 0; i < CLASS_SIZE; i++) {
+    const stars = i < 26 ? 5 : i < 120 ? 4 : i < 340 ? 3 : i < 640 ? 2 : 1; const pos = rng.weighted(POS_W, (x) => x[1])[0];
+    const span: Record<number, [number, number, number, number]> = { 5: [0, 26, 82, 76], 4: [26, 120, 76, 70.5], 3: [120, 340, 70.5, 64.5], 2: [340, 640, 64.5, 58.5], 1: [640, CLASS_SIZE, 58.5, 53.5] };
+    const [a, b, hi, lo] = span[stars]; const ovr = hi + ((lo - hi) * (i - a)) / (b - a) + rng.norm() * (stars === 5 ? 1.5 : 2.4);
+    const p = makePlayer(rng, pos, ovr); const id = cls * 10000 + i;
+    out.push({ id, cls, kind: 'HS', ...p, stars, rank: i + 1, ovr: Math.round(ovr), pot: rollPot(rng, stars > 3 ? 0.8 : 0), yr: 1, wants: wants() });
+  }
+  for (let i = 0; i < JUCO_SIZE; i++) { const stars = i < 14 ? 4 : i < 60 ? 3 : 2; const ovr = (stars === 4 ? 75 : stars === 3 ? 69 : 63) + rng.norm() * 2; const p = makePlayer(rng, rng.weighted(POS_W, (x) => x[1])[0], ovr); out.push({ id: cls * 10000 + 2000 + i, cls, kind: 'JUCO', ...p, stars, rank: i + 1, ovr: Math.round(ovr), pot: Math.max(0, rollPot(rng) - 1), yr: rng.chance(0.55) ? 3 : 2, wants: wants() }); }
+  for (let i = 0; i < INTL_SIZE; i++) { const stars = i < 6 ? 5 : i < 22 ? 4 : i < 48 ? 3 : 2; const ovr = [0, 0, 62, 68, 74, 79][stars] + rng.norm() * 2.5; const p = makePlayer(rng, rng.weighted(POS_W, (x) => (x[0] === 'C' || x[0] === 'PF' ? x[1] * 1.6 : x[1]))[0], ovr, true); out.push({ id: cls * 10000 + 3000 + i, cls, kind: 'INT', ...p, stars, rank: i + 1, ovr: Math.round(ovr), pot: rollPot(rng, 0.4), yr: rng.chance(0.6) ? 1 : 2, wants: wants() }); }
+  // Imported prospects take the slot nearest their ranking, keeping the class size constant.
+  for (const row of real.filter((x) => x.class === cls)) {
+    const from = [0, 640, 340, 120, 26, 0][row.stars]; let i = clamp((row.rank ?? from + 1) - 1, 0, CLASS_SIZE - 1); while (i < CLASS_SIZE - 1 && out[i].real) i++;
+    const o = out[i]; o.name = row.name; o.pos = row.pos; o.home = row.home; o.stars = row.stars; o.real = 1; o.ht = row.ht ?? o.ht; o.wt = row.wt ?? o.wt; o.committed = row.committed;
+    if (row.rating) o.ovr = row.rating; o.r = fitOvr(BASE[row.pos].map((b) => b + rng.norm() * 5), row.pos, o.ovr); if (row.pot) o.pot = 'FDCBA'.indexOf(row.pot);
+  }
+  return out;
+}
+export const posIndex = (p: Pos) => POSITIONS.indexOf(p);
