@@ -21,8 +21,8 @@ const WHY: Record<3 | 2 | 1, string[]> = { 3: ['a bigger television share', 'a n
 function target(s: GameState, rng: Rng, m: Map1, to: string, moved: Set<number>): number {
   const T = CONF.get(to)!.tier; const mean = TEAMS.reduce((a, t) => (m[t.id] === to ? [a[0] + s.teams[t.id].prestige, a[1] + 1] : a), [0, 0]); const avg = mean[0] / (mean[1] || 1); let best = -1, bv = -1e9;
   for (const t of TEAMS) {
-    const c = m[t.id]; if (c === to || CLOSED.has(c) || moved.has(t.id)) continue; const F = CONF.get(c)!.tier; if (F > T) continue; if (F === T && (T !== 3 ? !rng.chance(0.25) : !rng.chance(0.12))) continue; if (F === T && size(m, c) <= MIN[F]) continue;
-    const p = s.teams[t.id].prestige; if (p < avg - (T === 3 ? 22 : 16)) continue; const v = p + near(m, to, t.id) * 16 + rng.norm() * 7 - (F === T ? 10 : 0); if (v > bv) { bv = v; best = t.id; }
+    const c = m[t.id]; if (c === to || CLOSED.has(c) || moved.has(t.id)) continue; const F = CONF.get(c)!.tier; if (F > T) continue; if (F === T && (T !== 3 ? !rng.chance(0.25) : !rng.chance(0.12))) continue; if (F === T && size(m, c) <= MIN[F]) continue; if (to === 'BE' && F === 3) continue;
+    const p = s.teams[t.id].prestige; const hot = t.id === s.uid ? Math.max(0, Math.min(9, (s.teams[t.id].w - 21) * 1.3)) : 0; if (T === 3 && F < 3 && p + hot < 62) continue; if (p + hot < avg - (T === 3 ? (F < T ? 13 : 16) : 15)) continue; const v = p + hot + near(m, to, t.id) * (to === 'BE' || to === 'B12' ? 16 : 26) + rng.norm() * 9 - (F === T ? 10 : 0); if (v > bv) { bv = v; best = t.id; }
   }
   return best;
 }
@@ -31,7 +31,7 @@ export function planRealign(s: GameState): RealignState {
   const rng = new Rng(hashSeed(s.seed, 'realign', s.season)); const x = rng.next(); const mood: RealignState['mood'] = s.rules.realign === false ? 'quiet' : x < 0.3 ? 'quiet' : x < 0.84 ? 'ripple' : 'wave';
   const st: RealignState = { moves: [], mood, invite: null, log: [] }; if (mood === 'quiet') return st;
   const m = TEAMS.map((t) => t.conf); const moved = new Set<number>(); const primary = mood === 'wave' ? rng.int(3, 5) : rng.int(1, 2);
-  for (let k = 0; k < primary; k++) { const pool = CONFS.filter((c) => !CLOSED.has(c.id) && c.tier >= (rng.chance(0.62) ? 3 : 2) && size(m, c.id) < MAX[c.tier] + (c.tier === 3 ? 2 : 0)); if (!pool.length) break; chain(s, rng, m, moved, st, rng.weighted(pool, (c) => 1 + Math.max(0, MAX[c.tier] - size(m, c.id)))!.id); }
+  for (let k = 0; k < primary; k++) { const u = rng.next(); const lvl = u < 0.42 ? 3 : u < 0.8 ? 2 : 1; const pool = CONFS.filter((c) => !CLOSED.has(c.id) && c.tier === lvl && size(m, c.id) < MAX[c.tier] + (c.tier === 3 ? 2 : 0)); if (!pool.length) break; chain(s, rng, m, moved, st, rng.weighted(pool, (c) => 1 + Math.max(0, MAX[c.tier] - size(m, c.id)))!.id); }
   return st;
 }
 function chain(s: GameState, rng: Rng, m: Map1, moved: Set<number>, st: RealignState, to: string) {
