@@ -1,0 +1,129 @@
+/** The clock: daily games, postseason bookkeeping and phase changes. */
+import { CONF, CONFS, TEAMS } from '../data/loader';
+import { STAT } from '../data/types';
+import { BOX } from '../sim/HeadlessGame';
+import { MTES, buildSchedule, nextEventGames, type SchedGame } from '../sim/SeasonEngine';
+import { ROUNDS, buildBracket, buildConfTourney, buildNit, finalFourSite, selectField, settle } from '../sim/TournamentEngine';
+import { Rng, clamp, hashSeed } from '../lib/rng';
+import { ncaaDays, selectionDay, titleDay, weekday, weekOf, dayOf, label } from './calendar';
+import { buildCarousel, fillOpenings, gradeGoals, hirePool, setGoals } from './coach';
+import { confTeams, dirty, gameSeed, isEligible, mergeBox, per, poll, rankTeams, reb, record, rememberBox, simGame, standings, teamGames } from './league';
+import { funMail, mail } from './mail';
+import { autoPortal, departures, fitOffers, lateSignings, openBudget, resolveRetention, rollover, runTraining } from './offseason';
+import { invalidateTiers } from './nil';
+import { recruit, recruitingWeek, weeklyHours } from './recruiting';
+import { ATTR_KEYS, type Game, type GameState, type Phase, type TourneyGame } from './types';
+import { ovrOf, A } from '../sim/ratings';
+
+export interface LiveResult { hs: number; as: number; ot: number; box: Int32Array }
+export const userGame = (s: GameState): Game | undefined => (s.phase === 'season' ? s.games.find((g) => g.d === s.day && g.hs == null && (g.h === s.uid || g.a === s.uid)) : undefined);
+export const nextUserGame = (s: GameState): Game | undefined => s.games.find((g) => g.hs == null && g.d >= s.day && (g.h === s.uid || g.a === s.uid));
+
+function post(s: GameState, tg: TourneyGame, t: 1 | 2 | 3, cf?: string, home = false) { if (tg.a < 0 || tg.b < 0) return; const swap = home && tg.sb < tg.sa; s.games.push({ d: tg.d, h: swap ? tg.b : tg.a, a: swap ? tg.a : tg.b, n: home ? 0 : 1, c: 0, t, ev: tg.label, tg: tg.id, ...(cf ? { cf } : {}) }); }
+
+/** Results of games watched in 3D, booked when their day is played. */
+const watched = new WeakMap<Game, LiveResult>();
+export const holdLive = (g: Game, r: LiveResult) => { watched.set(g, r); };
+export const heldLive = (g: Game) => watched.get(g);
+
+/** Plays one calendar day, using any result you already watched. */
+export function playDay(s: GameState): Game[] {
+  const today = s.games.filter((g) => g.d === s.day && g.hs == null);
+  for (const g of today) {
+    const mine = g.h === s.uid || g.a === s.uid; const live = watched.get(g);
+    if (live) { g.hs = live.hs; g.as = live.as; if (live.ot) g.ot = live.ot; mergeBox(s.teams[g.h].roster, 0, live.box); mergeBox(s.teams[g.a].roster, 1, live.box); record(s, g); rememberBox(s, g, live.box); watched.delete(g); }
+    else { simGame(s, g); if (mine) rememberBox(s, g, BOX); }
+    if (mine) afterUserGame(s, g);
+  }
+  for (const n of nextEventGames(today as SchedGame[], s.day)) s.games.push(n as Game);
+  for (const g of today) if (g.tg != null) advanceTourney(s, g);
+  confTourneys(s); if (s.day === selectionDay(s.season)) selectionSunday(s);
+  if (s.day >= titleDay(s.season)) { s.day++; endSeason(s); return today; }
+  s.day++; if (weekday(s.season, s.day) === 1) monday(s); return today;
+}
+function monday(s: GameState) {
+  if (!s.ncaa) { rankTeams(s); poll(s); } recruitingWeek(s); practice(s); funMail(s);
+  const m = Math.round((Date.UTC(s.season, 0, 11) - Date.UTC(s.season - 1, 10, 1)) / 864e5); if (s.day >= m && !s.shows.includes('mid') && s.day < m + 21) { s.shows.push('mid'); const t = s.teams[s.uid]; const need = s.coach.goals.find((g) => g.id === 'wins'); mail(s, 'Athletic director', 'Midseason check-in', `We are ${t.w}-${t.l} and NET ${t.net}. ${need ? `The board still expects us to ${need.text.toLowerCase()}.` : ''} The midseason show is ready in your office.`, 'ad'); }
+}
+/** Weekly practice nudges a few ratings toward the chosen focus. */
+export const FOCUS: { name: string; at: number[] }[] = [{ name: 'Balanced', at: [] }, { name: 'Shooting', at: [A.THR, A.MID, A.FTS] }, { name: 'Defense', at: [A.PRD, A.PSD, A.STL] }, { name: 'Rebounding', at: [A.ORB, A.DRB] }, { name: 'Ball security', at: [A.HND, A.PAS, A.IQ] }, { name: 'Conditioning', at: [A.STA, A.SPD] }];
+function practice(s: GameState) { const f = FOCUS[s.focus] ?? FOCUS[0]; const rng = new Rng(hashSeed(s.seed, 'prac', s.season, s.day)); const odds = 0.05 + s.coach.attrs.training * 0.0012; for (const p of s.teams[s.uid].roster) { if (!rng.chance(odds + p.pot * 0.02)) continue; const k = f.at.length ? rng.pick(f.at) : rng.int(0, 18); if (p.r[k] < 92) { p.r[k]++; p.ovr = ovrOf(p.r, p.pos); } } dirty(s.uid); }
+
+function afterUserGame(s: GameState, g: Game) {
+  const home = g.h === s.uid; const won = (g.hs! > g.as!) === home; const opp = home ? g.a : g.h; const T = s.teams[opp]; if (won) s.coach.w++; else s.coach.l++; if (!T) return;
+  const rk = s.ap.indexOf(opp); if (won) { s.coach.xp += 1 + (rk >= 0 ? 1 : 0) + (T.prestige > s.teams[s.uid].prestige + 15 ? 1 : 0); s.coach.security = clamp(s.coach.security + 0.7, 0, 100); } else s.coach.security = clamp(s.coach.security - 0.9, 0, 100);
+  if (won && rk >= 0 && rk < 10) mail(s, 'Athletic director', `What a win`, `Beating No. ${rk + 1} ${TEAMS[opp].name} got every donor on the phone this morning. Enjoy it for a day.`, 'ad');
+  if (g.t === 2 && won) s.coach.tourneyWins++;
+}
+
+// -------------------------------------------------------------- postseason
+export const roundsFor = (n: number) => Math.ceil(Math.log2(n));
+function confTourneys(s: GameState) {
+  const ss = selectionDay(s.season); if (s.day < ss - 14 || s.day >= ss) return;
+  for (const c of CONFS) {
+    if (s.confT.some((t) => t.conf === c.id)) continue; const last = s.games.reduce((m, g) => (g.c && g.t === 0 && TEAMS[g.h]?.conf === c.id && g.d > m ? g.d : m), 0); if (s.day < last) continue;
+    const ids = standings(s, c.id); const field = c.id === 'IVY' ? ids.slice(0, 4) : ids; const rounds = roundsFor(field.length); const latest = ss - rounds + 1 - (c.tier >= 2 ? 0 : 1); const start = Math.min(latest, Math.max(last + 2, c.tier >= 2 ? latest : ss - 11)); if (s.day < start - 1) continue;
+    const t = buildConfTourney(c.id, field, Math.max(start, s.day + 1)); s.confT.push(t); for (const g of t.games) post(s, g, 1, c.id); if (field.includes(s.uid)) mail(s, `${c.name} office`, 'Tournament seeding', `${TEAMS[s.uid].name} is the No. ${field.indexOf(s.uid) + 1} seed. The bracket is on the National page.`, 'league', '/national');
+  }
+}
+function advanceTourney(s: GameState, g: Game) {
+  const set = (games: TourneyGame[], t: 1 | 2 | 3, home = false) => { const x = games.find((q) => q.id === g.tg)!; const aHome = x.a === g.h; const w = settle(games, x.id, aHome ? g.hs! : g.as!, aHome ? g.as! : g.hs!, g.ot); for (const n of games) if (n.from && n.from.includes(x.id) && n.a >= 0 && n.b >= 0 && n.hs == null) post(s, n, t, g.cf, home && n.round < 4); return { w, last: x.round }; };
+  if (g.t === 1) {
+    const t = s.confT.find((c) => c.conf === g.cf)!; const { w, last } = set(t.games, 1); t.round = last; if (last !== t.rounds) return; t.champ = w; t.done = true;
+    if (w === s.uid) { s.coach.confTitles++; s.coach.xp += 14; mail(s, 'Athletic director', 'Cut the nets down', `${TEAMS[w].name} wins the ${CONF.get(t.conf)!.name} tournament.${isEligible(w, s.season) ? ' See you on Selection Sunday.' : ' The program is still reclassifying, so the bid passes to the next team in line.'}`, 'ad'); }
+  } else if (g.t === 2 && s.ncaa) { const { w, last } = set(s.ncaa.games, 2); if (last === 6) s.ncaa.champ = w; if (w === s.uid) { s.coach.xp += 6; if (last === 4) { s.coach.finalFours++; mail(s, 'Athletic director', 'Final Four', `Pack for ${finalFourSite(s.season)}. The whole town is coming.`, 'ad'); } if (last === 6) { s.coach.titles++; s.coach.xp += 30; mail(s, 'Athletic director', 'National champions', 'There is no email for this. Come to my office. Bring the net.', 'ad'); } } }
+  else if (g.t === 3 && s.nit) { const { w, last } = set(s.nit.games, 3, true); if (last === 5) s.nit.champ = w; if (w === s.uid) s.coach.xp += 2; }
+}
+function selectionSunday(s: GameState) {
+  rankTeams(s); poll(s); const champs = new Map<string, number>();
+  for (const t of s.confT) { let id = t.champ; if (!isEligible(id, s.season)) { const fin = t.games[t.games.length - 1]; const other = fin.a === id ? fin.b : fin.a; id = isEligible(other, s.season) ? other : t.seeds.find((x) => isEligible(x, s.season)) ?? other; } champs.set(t.conf, id); }
+  const f = selectField(s.teams.map((t, id) => ({ id, conf: TEAMS[id].conf, resume: t.resume, eligible: isEligible(id, s.season), wins: t.w, losses: t.l })), champs); s.ncaa = buildBracket(f, ncaaDays(s.season)); for (const g of s.ncaa.games) post(s, g, 2);
+  const inn = new Set(s.ncaa.field.map((x) => x.tid)); const nit = s.teams.map((t, id) => ({ id, r: t.resume, ok: t.w >= t.l && isEligible(id, s.season) && !inn.has(id) })).filter((x) => x.ok).sort((a, b) => b.r - a.r).slice(0, 32).map((x) => x.id); s.nit = buildNit(nit, s.day); for (const g of s.nit.games) post(s, g, 3, undefined, true);
+  const me = s.ncaa.field.find((x) => x.tid === s.uid); if (me) { s.coach.bids++; s.coach.xp += 10; }
+  mail(s, 'Selection committee', 'Selection Sunday', me ? `${TEAMS[s.uid].name} is in the field. Watch the reveal in your office.` : nit.includes(s.uid) ? `${TEAMS[s.uid].name} missed the 76-team field and will play in the NIT.` : `${TEAMS[s.uid].name} was not selected this year.`, 'league', '/bracket');
+}
+/** How far a team got, in words. */
+export function finishOf(s: GameState, tid: number): string {
+  const f = s.ncaa?.field.find((x) => x.tid === tid); if (f) { const gs = s.ncaa!.games.filter((g) => g.hs != null && (g.a === tid || g.b === tid)); if (s.ncaa!.champ === tid) return 'National champion'; const last = gs.reduce((m, g) => Math.max(m, g.round), 0); return last === 6 ? 'National runner-up' : last <= 1 ? `NCAA ${ROUNDS[last]}` : ROUNDS[last]; }
+  if (s.nit?.champ === tid) return 'NIT champion'; if (s.nit?.field.includes(tid)) return 'NIT'; return '';
+}
+
+// ----------------------------------------------------------- end of season
+function endSeason(s: GameState) {
+  const won = (g: TourneyGame) => (g.hs! > g.as! ? g.a : g.b); const all = s.teams.flatMap((t, tid) => t.roster.map((p) => ({ p, tid, v: (per(p, STAT.PTS) + reb(p) * 0.9 + per(p, STAT.AST) * 1.2 + per(p, STAT.STL) + per(p, STAT.BLK)) * 0.6 + p.ovr * 0.35 + t.srs * 0.35 }))).filter((x) => x.p.st[STAT.GP] >= 12).sort((a, b) => b.v - a.v);
+  s.awards = { season: s.season, poy: all[0]?.p.id ?? -1, allAmerica: all.slice(0, 10).map((x) => x.p.id), allConf: Object.fromEntries(CONFS.map((c) => [c.id, all.filter((x) => TEAMS[x.tid].conf === c.id).slice(0, 10).map((x) => x.p.id)])) };
+  const final = s.ncaa!.games.find((g) => g.round === 6)!; const champ = won(final); const me = s.teams[s.uid];
+  s.teams.forEach((t, tid) => { const fin = finishOf(s, tid); t.hist.push([s.season, t.w, t.l, t.cw, t.cl, s.ncaa!.field.find((f) => f.tid === tid)?.seed ?? 0, fin]); if (t.hist.length > 40) t.hist.shift(); });
+  const note = finishOf(s, s.uid); s.coach.hist.push({ season: s.season, tid: s.uid, w: me.w, l: me.l, note: note || (standings(s, TEAMS[s.uid].conf)[0] === s.uid ? 'Conference regular-season champion' : '') });
+  s.honors.push({ season: s.season, champ, runner: champ === final.a ? final.b : final.a, nit: s.nit!.champ, poy: all[0] ? `${all[0].p.name}, ${TEAMS[all[0].tid].name}` : '', you: note });
+  prestige(s); s.coach.xp += gradeGoals(s); s.fired = s.coach.security < 14 && s.coach.hist.filter((h) => h.tid === s.uid).length > 1;
+  mail(s, 'Athletic director', `${label(s.season)} in review`, s.fired ? `This was a hard call. We are going in a different direction. Thank you for what you gave this place.` : `${me.w}-${me.l}${note ? `, ${note}` : ''}. You met ${s.coach.goals.filter((g) => g.done).length} of ${s.coach.goals.length} goals.`, 'ad'); s.phase = 'review'; lateSignings(s);
+}
+function prestige(s: GameState) {
+  const ord = s.teams.map((t, i) => [t.srs, i]).sort((a, b) => b[0] - a[0]); ord.forEach(([, i], k) => {
+    const t = s.teams[i]; const pct = 1 - k / (ord.length - 1); const f = t.hist[t.hist.length - 1][6]; const bonus = f === 'National champion' ? 12 : f === 'National runner-up' ? 9 : f === 'Final Four' ? 7 : f === 'Elite Eight' ? 5 : f === 'Sweet 16' ? 3.5 : f === 'Round of 32' ? 2 : f.startsWith('NCAA') ? 1 : 0; const target = 18 + pct * 66 + bonus; const rate = i === s.uid ? 0.24 : 0.1; const floor = CONF.get(TEAMS[i].conf)!.tier === 3 ? 52 : 8; t.prestige = Math.round(clamp(t.prestige + (target - t.prestige) * rate, floor, 98) * 10) / 10;
+  }); invalidateTiers();
+}
+
+// ------------------------------------------------------------------ phases
+const NEXT: Record<Phase, Phase> = { camps: 'schedule', schedule: 'preseason', preseason: 'season', season: 'review', review: 'carousel', carousel: 'staff', staff: 'training', training: 'retention', retention: 'portal', portal: 'final', final: 'camps' };
+export function makeSchedule(s: GameState) { s.games = buildSchedule({ season: s.season, seed: s.seed, teams: TEAMS, confs: CONFS, prestige: s.teams.map((t) => t.prestige), user: s.uid, fixed: s.nonconf, mte: s.mte }) as Game[]; }
+/** Leaves the current phase (running anything you skipped) and enters the next one. */
+export function nextPhase(s: GameState) {
+  const from = s.phase; if (from === 'season') return; const to = NEXT[from];
+  if (from === 'schedule') makeSchedule(s); if (from === 'carousel') fillOpenings(s); if (from === 'training' && !s.off?.trained) runTraining(s); if (from === 'retention' && !s.off?.resolved) resolveRetention(s); if (from === 'portal') autoPortalIfIdle(s); if (from === 'final') rollover(s);
+  s.phase = to;
+  if (to === 'camps') { s.hours = weeklyHours(s) * 2; s.campDays = 3; s.nil = { ...s.nil, spentRoster: s.nil.spentRoster }; }
+  if (to === 'schedule') { const p = s.teams[s.uid].prestige; const ev = MTES.filter((m) => Math.abs(p - [0, 38, 54, 70, 84][m.tier]) < 17); if (ev.length) mail(s, 'Event directors', `${ev.length} tournament ${ev.length > 1 ? 'invitations' : 'invitation'}`, `${ev.map((m) => `${m.name} (${m.where})`).join(', ')}. Three neutral-site games over Thanksgiving week. You can accept one while you build the schedule.`, 'league', '/schedule'); }
+  if (to === 'preseason') { rankTeams(s); poll(s); setGoals(s); mail(s, 'Athletic director', `Expectations for ${label(s.season)}`, s.coach.goals.map((g) => g.text).join('. ') + '.', 'ad'); }
+  if (to === 'season') { s.day = s.games.reduce((m, g) => Math.min(m, g.d), 99); s.week = weekOf(s.day); s.hours = weeklyHours(s); s.nil.total = s.nil.roster = s.nil.recruiting = s.nil.spentRoster = s.nil.spentRecruiting = 0; s.nil.lines = []; }
+  if (to === 'carousel') buildCarousel(s); if (to === 'staff') { s.pool = hirePool(s); openBudget(s); }
+  if (to === 'training') { departures(s); } if (to === 'retention') fitOffers(s);
+}
+function autoPortalIfIdle(s: GameState) { if (s.off && s.off.round < 3) autoPortal(s); }
+
+/** Moves the season forward to a target day, simming your games on the way. */
+export function simTo(s: GameState, day: number) { let guard = 0; while (s.phase === 'season' && s.day < day && guard++ < 400) playDay(s); }
+export const todayDay = (season: number, now = new Date()) => dayOf(season, now);
+export const teamName = (s: GameState, id: number) => (id >= 1000 ? s.others[id - 1000] ?? 'Non-Division I' : TEAMS[id].short);
+export { confTeams, teamGames, recruit, ATTR_KEYS, gameSeed };

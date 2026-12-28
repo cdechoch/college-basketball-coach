@@ -1,0 +1,92 @@
+import type { Pos, Tactics } from '../data/types';
+
+/** [season, team, games, ppg, rpg, apg, overall] */
+export type HistRow = [number, number, number, number, number, number, number];
+export interface Player {
+  id: number; name: string; pos: Pos; num: number; ht: number; wt: number;
+  /** Eligibility year in progress, 1 to 4 (or 5 under the five-year rule). */
+  yr: number;
+  /** 0 never, 1 redshirting this season, 2 already used. */
+  rs: 0 | 1 | 2;
+  home: string; r: number[]; ovr: number; pot: number; stars: number;
+  joined: number; via: 'HS' | 'JUCO' | 'INT' | 'PORTAL' | 'WALK';
+  /** Highest NIL the program ever promised him. Offers below this carry risk. */
+  floor: number;
+  st: number[]; hist: HistRow[];
+  /** Depth chart, user team only: starting spot 0-4 or -1, and target minutes. */
+  spot?: number; min?: number; drill?: number;
+}
+export interface TeamState {
+  prestige: number; coach: string; coachRating: number; coachYears: number; tactics: Tactics; roster: Player[];
+  w: number; l: number; cw: number; cl: number; streak: number;
+  /** Real-season games against non-Division I teams already in the record. */
+  srs: number; sos: number; rpi: number; net: number; resume: number; quad: [number, number][];
+  /** [season, wins, losses, conf wins, conf losses, seed, finish] */
+  hist: [number, number, number, number, number, number, string][];
+}
+/** t: 0 regular, 1 conference tournament, 2 NCAA, 3 NIT, 4 multi-team event */
+export interface Game { d: number; h: number; a: number; n: 0 | 1; c: 0 | 1; t: 0 | 1 | 2 | 3 | 4; hs?: number; as?: number; ot?: number; ev?: string; real?: 1; /** Tournament game this entry settles, and its conference for league tournaments. */ tg?: number; cf?: string }
+
+export type Phase = 'camps' | 'schedule' | 'preseason' | 'season' | 'review' | 'carousel' | 'staff' | 'training' | 'retention' | 'portal' | 'final';
+export const PHASES: Phase[] = ['camps', 'schedule', 'preseason', 'season', 'review', 'carousel', 'staff', 'training', 'retention', 'portal', 'final'];
+
+export type AttrKey = 'training' | 'offense' | 'defense' | 'discipline' | 'scouting' | 'charisma';
+export const ATTR_KEYS: AttrKey[] = ['training', 'offense', 'defense', 'discipline', 'scouting', 'charisma'];
+export interface Goal { id: string; text: string; done: boolean; failed?: boolean; xp: number }
+export interface Coach {
+  name: string; age: number; alma: string; attrs: Record<AttrKey, number>; xp: number;
+  w: number; l: number; bids: number; tourneyWins: number; finalFours: number; titles: number; confTitles: number;
+  /** Athletic director's patience, 0 to 100. */
+  security: number; goals: Goal[];
+  hist: { season: number; tid: number; w: number; l: number; note: string }[];
+}
+export interface Assistant { id: number; name: string; training: number; scouting: number; charisma: number; /** Prestige needed to hire him. */ need: number }
+
+export interface BoardEntry {
+  interest: number; film: 0 | 1; camp: 0 | 1; scout: 0 | 1 | 2; home: 0 | 1 | 2 | 3; campus: 0 | 1;
+  /** NIL offer as a percent of his asking price, or null with no scholarship offer. */
+  offer: number | null; floor: number;
+  /** Week index of last contact and last boosting phone call. */
+  touched: number; called: number; auto: 0 | 1; pri: 1 | 2 | 3; /** Season he went on the board. */ since: number;
+}
+export interface Commit { id: number; cost: number; season: number }
+export interface Mail { id: number; season: number; day: number; from: string; subj: string; body: string; tag: 'recruiting' | 'ad' | 'team' | 'league' | 'fun' | 'job'; read: boolean; link?: string }
+
+export interface NilState {
+  total: number; roster: number; recruiting: number; spentRoster: number; spentRecruiting: number;
+  lines: [string, number][];
+  /** Share of the budget held for returning players, 0 to 100. */
+  split: number; support: 0 | 1 | 2 | 3 | 4;
+}
+export interface PortalPlayer { p: Player; from: number; stars: number; ask: number; interest: number; offer: number | null; to?: number; kind: 'PORTAL' | 'JUCO' | 'INT' | 'HS'; rid?: number }
+export interface OffState {
+  leaving: { pid: number; name: string; ovr: number; why: 'graduated' | 'draft' | 'minutes' | 'portal' }[];
+  /** Percent of asking price offered to each returning player. */
+  offers: Record<number, number>; resolved: boolean;
+  trained: boolean; gains: Record<number, [number, number, string]>;
+  portal: PortalPlayer[]; round: number; added: number; news: string[];
+}
+export interface JobOpening { tid: number; rank: number; list: { name: string; grade: number; you?: true }[] }
+
+export interface TourneyGame { id: number; round: number; region: number; a: number; b: number; sa: number; sb: number; from?: [number | null, number | null]; hs?: number; as?: number; ot?: number; d: number; label?: string; note?: string }
+export interface ConfTourney { conf: string; seeds: number[]; games: TourneyGame[]; champ: number; start: number; done: boolean; round: number; rounds: number; alive: number[] }
+export interface Bracket { field: { tid: number; seed: number; overall: number; auto: boolean; region: number; opening: boolean }[]; games: TourneyGame[]; champ: number; firstOut: number[]; revealed: boolean }
+export interface Nit { games: TourneyGame[]; champ: number; field: number[] }
+
+export interface Rules { earlyDraft: boolean; dealbreaker: boolean; fiveYear: boolean; realRosters: boolean; halfMin: number }
+export interface Honor { season: number; champ: number; runner: number; nit: number; poy: string; you?: string }
+
+export interface GameState {
+  v: 1; id: string; seed: number; created: string; saved: string;
+  path: 'career' | 'open'; start: 'today' | 'tipoff' | 'next'; rules: Rules;
+  /** Ending year of the season in progress. */
+  season: number; day: number; phase: Phase; uid: number; nextId: number;
+  coach: Coach; staff: Assistant[]; pool: Assistant[]; teams: TeamState[]; games: Game[]; others: string[];
+  /** Weekly recruiting hours left, and the week they belong to. */
+  hours: number; week: number; board: Record<number, BoardEntry>; commits: Commit[]; signed: Record<number, number>; campDays: number;
+  nil: NilState; off: OffState | null; jobs: JobOpening[]; fired: boolean;
+  ap: number[]; apPrev: number[]; mail: Mail[]; confT: ConfTourney[]; ncaa: Bracket | null; nit: Nit | null;
+  nonconf: { d: number; opp: number; site: 'H' | 'A' | 'N' }[]; mte: string | null; focus: number;
+  honors: Honor[]; awards: { season: number; poy: number; allAmerica: number[]; allConf: Record<string, number[]> } | null;
+  shows: string[]; dataThrough: number;
+}
