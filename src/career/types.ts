@@ -15,6 +15,22 @@ export interface Player {
   st: number[]; hist: HistRow[];
   /** Depth chart, user team only: starting spot 0-4 or -1, and target minutes. */
   spot?: number; min?: number; drill?: number;
+  inj?: Injury;
+  /** Durability 25 to 99. Filled from his id when a save has none. */
+  dur?: number;
+  /** Transfers used since the 2026-27 reset, and the season (ending year) he must sit out. */
+  xf?: number; sit?: number;
+  /** 1 for a real athlete from the bundled rosters or an import. The game never writes quotes for him. */
+  real?: 1;
+}
+export interface Injury {
+  /** Index into the injury table. */
+  k: number;
+  /** Career day he was hurt, the day he is cleared, and the window the staff quoted. */
+  on: number; until: number; est: [number, number];
+  plan: 'rest' | 'play';
+  /** Games played on it so far. */
+  games: number; career?: 1;
 }
 export interface TeamState {
   prestige: number; coach: string; coachRating: number; coachYears: number; tactics: Tactics; roster: Player[];
@@ -24,11 +40,12 @@ export interface TeamState {
   /** [season, wins, losses, conf wins, conf losses, seed, finish] */
   hist: [number, number, number, number, number, number, string][];
 }
-/** t: 0 regular, 1 conference tournament, 2 NCAA, 3 NIT, 4 multi-team event */
-export interface Game { d: number; h: number; a: number; n: 0 | 1; c: 0 | 1; t: 0 | 1 | 2 | 3 | 4; hs?: number; as?: number; ot?: number; ev?: string; real?: 1; /** Tournament game this entry settles, and its conference for league tournaments. */ tg?: number; cf?: string }
+/** t: 0 regular, 1 conference tournament, 2 NCAA, 3 NIT, 4 multi-team event, 5 College Basketball Crown */
+export type GameType = 0 | 1 | 2 | 3 | 4 | 5;
+export interface Game { d: number; h: number; a: number; n: 0 | 1; c: 0 | 1; t: GameType; hs?: number; as?: number; ot?: number; ev?: string; real?: 1; /** Tournament game this entry settles, and its conference for league tournaments. */ tg?: number; cf?: string }
 
-export type Phase = 'camps' | 'schedule' | 'preseason' | 'season' | 'review' | 'carousel' | 'staff' | 'training' | 'retention' | 'portal' | 'final';
-export const PHASES: Phase[] = ['camps', 'schedule', 'preseason', 'season', 'review', 'carousel', 'staff', 'training', 'retention', 'portal', 'final'];
+export type Phase = 'camps' | 'schedule' | 'preseason' | 'season' | 'review' | 'realign' | 'carousel' | 'staff' | 'training' | 'retention' | 'portal' | 'final';
+export const PHASES: Phase[] = ['camps', 'schedule', 'preseason', 'season', 'review', 'realign', 'carousel', 'staff', 'training', 'retention', 'portal', 'final'];
 
 export type AttrKey = 'training' | 'offense' | 'defense' | 'discipline' | 'scouting' | 'charisma';
 export const ATTR_KEYS: AttrKey[] = ['training', 'offense', 'defense', 'discipline', 'scouting', 'charisma'];
@@ -40,7 +57,7 @@ export interface Coach {
   security: number; goals: Goal[];
   hist: { season: number; tid: number; w: number; l: number; note: string }[];
 }
-export interface Assistant { id: number; name: string; training: number; scouting: number; charisma: number; /** Prestige needed to hire him. */ need: number }
+export interface Assistant { id: number; name: string; training: number; scouting: number; charisma: number; /** Prestige needed to hire him. */ need: number; medical?: number }
 
 export interface BoardEntry {
   interest: number; film: 0 | 1; camp: 0 | 1; scout: 0 | 1 | 2; home: 0 | 1 | 2 | 3; campus: 0 | 1;
@@ -59,8 +76,11 @@ export interface NilState {
   split: number; support: 0 | 1 | 2 | 3 | 4;
 }
 export interface PortalPlayer { p: Player; from: number; stars: number; ask: number; interest: number; offer: number | null; to?: number; kind: 'PORTAL' | 'JUCO' | 'INT' | 'HS'; rid?: number }
+export type LeaveWhy = 'graduated' | 'draft' | 'minutes' | 'portal' | 'injury' | 'overseas' | 'sport' | 'personal' | 'service' | 'mission' | 'coaching' | 'academics' | 'degree';
 export interface OffState {
-  leaving: { pid: number; name: string; ovr: number; why: 'graduated' | 'draft' | 'minutes' | 'portal' }[];
+  leaving: { pid: number; name: string; ovr: number; why: LeaveWhy }[];
+  /** Notable departures around the country. */
+  national?: { name: string; tid: number; ovr: number; yr: number; why: LeaveWhy }[];
   /** Percent of asking price offered to each returning player. */
   offers: Record<number, number>; resolved: boolean;
   trained: boolean; gains: Record<number, [number, number, string]>;
@@ -73,8 +93,17 @@ export interface ConfTourney { conf: string; seeds: number[]; games: TourneyGame
 export interface Bracket { field: { tid: number; seed: number; overall: number; auto: boolean; region: number; opening: boolean }[]; games: TourneyGame[]; champ: number; firstOut: number[]; revealed: boolean }
 export interface Nit { games: TourneyGame[]; champ: number; field: number[] }
 
-export interface Rules { earlyDraft: boolean; dealbreaker: boolean; fiveYear: boolean; realRosters: boolean; halfMin: number }
-export interface Honor { season: number; champ: number; runner: number; nit: number; poy: string; you?: string }
+export interface Rules { earlyDraft: boolean; dealbreaker: boolean; fiveYear: boolean; realRosters: boolean; halfMin: number; injuries?: boolean; pcsa?: boolean; realign?: boolean }
+export interface Honor { season: number; champ: number; runner: number; nit: number; crown?: number; poy: string; you?: string }
+
+export interface Move { tid: number; from: string; to: string; season: number; why: string }
+export interface RealignState { moves: Move[]; mood: 'quiet' | 'ripple' | 'wave'; invite: { to: string; why: string; answer?: 'yes' | 'no' } | null; log: string[] }
+
+export type PostKind = 'fan' | 'player' | 'team' | 'reporter' | 'rival' | 'coach';
+export interface Post { id: number; season: number; day: number; who: string; at: string; kind: PostKind; tid: number; text: string; likes: number; pid?: number; replies?: { who: string; at: string; text: string; likes: number }[]; mine?: 1 }
+export interface NewsItem { id: number; season: number; day: number; tag: 'game' | 'injury' | 'portal' | 'recruiting' | 'league' | 'coaches' | 'draft' | 'rules' | 'postseason'; head: string; body: string; tids: number[]; big?: 1 }
+/** Feeds plus the counters that keep any generated line from appearing twice in a career. */
+export interface Media { posts: Post[]; news: NewsItem[]; said: Record<string, number>; seen: string; fans: number }
 
 export interface GameState {
   v: 1; id: string; seed: number; created: string; saved: string;
@@ -89,4 +118,9 @@ export interface GameState {
   nonconf: { d: number; opp: number; site: 'H' | 'A' | 'N' }[]; mte: string | null; focus: number;
   honors: Honor[]; awards: { season: number; poy: number; allAmerica: number[]; allConf: Record<string, number[]> } | null;
   shows: string[]; dataThrough: number;
+  crown?: Nit | null; media?: Media;
+  /** Head athletic trainer, and whether the staff decides who plays hurt. */
+  trainer?: Assistant; medAuto?: boolean;
+  /** Conference changes made during this career: team id to conference id. */
+  conf?: Record<number, string>; moves?: Move[]; realign?: RealignState | null;
 }

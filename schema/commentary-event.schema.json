@@ -1,0 +1,490 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cdechoch.github.io/college-basketball-coach/schema/commentary-event.schema.json",
+  "title": "Commentary event",
+  "description": "One play, dead ball or studio moment. Urgency INSTANT plays a recorded clip and never waits on the network. HIGH plays a clip and also asks the live server for a breakdown. LOW is for studio segments.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "1.1"
+    },
+    "event_id": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "broadcast_config": {
+      "type": "object",
+      "properties": {
+        "network": {
+          "type": "string",
+          "enum": [
+            "MIDWEEK",
+            "WEEKEND"
+          ]
+        },
+        "network_name": {
+          "type": "string"
+        },
+        "announcers": {
+          "type": "object",
+          "properties": {
+            "pbp": {
+              "type": "string"
+            },
+            "color": {
+              "type": "string"
+            },
+            "sideline": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "crew": {
+          "type": "object",
+          "properties": {
+            "pbp": {
+              "type": "string"
+            },
+            "color": {
+              "type": "string"
+            },
+            "sideline": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "arena": {
+          "type": "string"
+        },
+        "arena_toughness_rank": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 365
+        },
+        "is_tournament": {
+          "type": "boolean"
+        },
+        "tournament_round": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "network",
+        "network_name",
+        "announcers",
+        "crew",
+        "arena",
+        "arena_toughness_rank",
+        "is_tournament",
+        "tournament_round"
+      ],
+      "additionalProperties": false
+    },
+    "game_state": {
+      "type": "object",
+      "properties": {
+        "period": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "clock_seconds": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1200
+        },
+        "home_team": {
+          "$ref": "#/$defs/team"
+        },
+        "away_team": {
+          "$ref": "#/$defs/team"
+        },
+        "active_run": {
+          "type": "object",
+          "properties": {
+            "team": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "HOME",
+                    "AWAY"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "points": {
+              "type": "integer"
+            },
+            "opponent_points": {
+              "type": "integer"
+            },
+            "duration_sec": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "team",
+            "points",
+            "opponent_points",
+            "duration_sec"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "period",
+        "clock_seconds",
+        "home_team",
+        "away_team",
+        "active_run"
+      ],
+      "additionalProperties": false
+    },
+    "trigger_event": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "enum": [
+            "LIVE_PLAY",
+            "HIGH_LEVERAGE_PLAY",
+            "DEAD_BALL_FOUL",
+            "DEAD_BALL_TIMEOUT",
+            "DEAD_BALL_INJURY",
+            "PERIOD_BREAK",
+            "STUDIO"
+          ]
+        },
+        "urgency": {
+          "type": "string",
+          "enum": [
+            "INSTANT",
+            "HIGH",
+            "LOW"
+          ]
+        },
+        "play_type": {
+          "type": "string",
+          "enum": [
+            "TIPOFF",
+            "THREE_POINTER_MADE",
+            "DUNK_MADE",
+            "LAYUP_MADE",
+            "JUMPER_MADE",
+            "SHOT_MISSED",
+            "SHOT_BLOCKED",
+            "TURNOVER_STEAL",
+            "TURNOVER",
+            "FOUL",
+            "FOUL_TROUBLE",
+            "FREE_THROW",
+            "OFFENSIVE_REBOUND",
+            "SHOT_CLOCK_VIOLATION",
+            "TIMEOUT_BREAK",
+            "SUBSTITUTION",
+            "INJURY",
+            "HALFTIME",
+            "SECOND_HALF",
+            "OVERTIME",
+            "FINAL",
+            "SELECTION_SUNDAY",
+            "RADIO"
+          ]
+        },
+        "side": {
+          "type": "string",
+          "enum": [
+            "HOME",
+            "AWAY"
+          ]
+        },
+        "shot_distance_ft": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "is_clutch": {
+          "type": "boolean"
+        },
+        "actor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/actor"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "category",
+        "urgency",
+        "play_type",
+        "side",
+        "shot_distance_ft",
+        "is_clutch",
+        "actor"
+      ],
+      "additionalProperties": false
+    },
+    "dynasty_context": {
+      "type": "object",
+      "properties": {
+        "rivalry_game": {
+          "type": "boolean"
+        },
+        "coach": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "coach_hot_seat": {
+          "type": "boolean"
+        },
+        "fan_mood": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "seed_matchup": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "narrative_tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "rivalry_game",
+        "coach",
+        "coach_hot_seat",
+        "fan_mood",
+        "seed_matchup",
+        "narrative_tags"
+      ],
+      "additionalProperties": false
+    },
+    "covered_topics": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "draft": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "speaker": {
+            "type": "string",
+            "enum": [
+              "pbp",
+              "color",
+              "sideline"
+            ]
+          },
+          "emotion": {
+            "type": "string",
+            "enum": [
+              "CALM",
+              "ANALYTICAL",
+              "LIVE",
+              "HYPE",
+              "BUZZER_BEATER",
+              "UPSET_SHOCK",
+              "HUSHED"
+            ]
+          },
+          "line": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "speaker",
+          "emotion",
+          "line"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "event_id",
+    "broadcast_config",
+    "game_state",
+    "trigger_event",
+    "dynasty_context",
+    "covered_topics",
+    "draft"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "team": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "score": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fouls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "timeouts": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "rank": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 25
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 16
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "record": {
+          "type": "string",
+          "pattern": "^\\d+-\\d+$"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "score",
+        "fouls",
+        "timeouts",
+        "rank",
+        "seed",
+        "record"
+      ],
+      "additionalProperties": false
+    },
+    "actor": {
+      "type": "object",
+      "properties": {
+        "player_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "say": {
+          "type": "string",
+          "description": "Respelling for the voice model"
+        },
+        "class_year": {
+          "type": "string"
+        },
+        "position": {
+          "type": "string",
+          "enum": [
+            "PG",
+            "SG",
+            "SF",
+            "PF",
+            "C"
+          ]
+        },
+        "game_points": {
+          "type": "integer"
+        },
+        "game_rebounds": {
+          "type": "integer"
+        },
+        "game_assists": {
+          "type": "integer"
+        },
+        "season_ppg": {
+          "type": "number"
+        },
+        "foul_count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "stamina": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "required": [
+        "player_id",
+        "name",
+        "say",
+        "class_year",
+        "position",
+        "game_points",
+        "game_rebounds",
+        "game_assists",
+        "season_ppg",
+        "foul_count",
+        "stamina"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

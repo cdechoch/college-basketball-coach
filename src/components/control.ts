@@ -5,7 +5,7 @@ import { playDay, userGame } from '../career/advance';
 import { selectionDay } from '../career/calendar';
 import type { Game } from '../career/types';
 
-export type Route = 'office' | 'team' | 'recruiting' | 'schedule' | 'national' | 'bracket' | 'program' | 'offseason' | 'settings';
+export type Route = 'office' | 'team' | 'recruiting' | 'schedule' | 'news' | 'social' | 'national' | 'bracket' | 'program' | 'offseason' | 'settings';
 interface Ui { route: Route; sub: string; busy: string; toast: string; theme: 'auto' | 'light' | 'dark'; result: Game | null; show: 'pre' | 'mid' | 'selection' | null; live: Game | 'camp' | null; player: number | null; recruit: number | null; box: Game | null; ask: { text: string; yes: string; done: (v: boolean) => void } | null }
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 let ui: Ui = { route: 'office', sub: '', busy: '', toast: '', theme: (read('cbb.theme') as Ui['theme']) ?? 'auto', result: null, show: null, live: null, player: null, recruit: null, box: null, ask: null };

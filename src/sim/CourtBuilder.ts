@@ -15,7 +15,7 @@ export function buildCourtPhysics(R: typeof RAPIER_NS, world: RAPIER_NS.World) {
   }
 }
 
-export interface CourtStyle { color: string; alt: string; name: string; mascot: string; conf: string; neutral?: string }
+export interface CourtStyle { color: string; alt: string; name: string; mascot: string; conf: string; neutral?: string; /** An image from your own logo pack, painted at midcourt. */ logo?: string }
 const lum = (h: string) => { const c = new THREE.Color(h); return 0.299 * c.r + 0.587 * c.g + 0.114 * c.b; };
 /** The whole floor is one painted canvas: planks, team-color lanes and aprons, lines and lettering. */
 export function floorTexture(st: CourtStyle, size = 2048): THREE.CanvasTexture {
@@ -35,7 +35,9 @@ export function floorTexture(st: CourtStyle, size = 2048): THREE.CanvasTexture {
   }
   g.strokeRect(X(-HALF_L), Yy(-HALF_W), (HALF_L * 2) * k, HALF_W * 2 * k); line(0, -HALF_W, 0, HALF_W); arc(0, 0, 1.83, 0, 7);
   g.save(); g.translate(X(0), Yy(0)); g.fillStyle = ink; g.font = `700 ${1.5 * k}px "Helvetica Neue", Helvetica, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; const m = (st.neutral ?? st.name).split(' ').map((x) => x[0]).join('').slice(0, 3).toUpperCase(); const mw = g.measureText(m).width; if (mw > 2.9 * k) g.scale((2.9 * k) / mw, 1); g.fillText(m, 0, 0.08 * k); g.restore();
-  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return tx;
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
+  if (st.logo) { const im = new Image(); im.onload = () => { const r = 1.7 * k; g.save(); g.translate(X(0), Yy(0)); g.fillStyle = st.color; g.beginPath(); g.arc(0, 0, 1.8 * k, 0, 7); g.fill(); const f = (r * 1.62) / Math.max(im.width, im.height); g.drawImage(im, (-im.width * f) / 2, (-im.height * f) / 2, im.width * f, im.height * f); g.restore(); tx.needsUpdate = true; }; im.src = st.logo; }
+  return tx;
 }
 
 export interface CourtScene { group: THREE.Group; nets: THREE.Mesh[]; /** Kicks a net when a ball drops through. */ ripple: (end: number) => void; tick: (dt: number) => void }

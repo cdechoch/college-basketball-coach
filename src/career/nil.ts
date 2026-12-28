@@ -64,6 +64,7 @@ export function buildBudget(s: GameState): NilState {
   if (t.w >= t.l && t.w) lines.push(['Winning season', BONUS.winning]);
   const ct = s.confT.find((c) => c.champ === s.uid); if (ct || regSeasonChamp(s, s.uid)) lines.push([ct ? 'Conference tournament title' : 'Conference regular-season title', BONUS.title]);
   if (s.ncaa?.field.some((f) => f.tid === s.uid)) { const w = s.ncaa.games.filter((g) => g.hs != null && (g.hs > g.as! ? g.a : g.b) === s.uid).length; lines.push(['NCAA Tournament bid', BONUS.bid]); if (w) lines.push([`${w} NCAA Tournament win${w > 1 ? 's' : ''}`, w * BONUS.round]); }
+  if (s.nit?.champ === s.uid) lines.push(['NIT title', 10]); if (s.crown) { const won = s.crown.games.filter((g) => g.hs != null && (g.hs > g.as! ? g.a : g.b) === s.uid).length; const pay = [0, 6, 12, 25][won]; if (pay) lines.push([won === 3 ? 'College Basketball Crown title' : 'College Basketball Crown prize money', pay]); }
   const ac = s.awards?.allConf[TEAMS[s.uid].conf]?.filter((id) => t.roster.some((p) => p.id === id)).length ?? 0; if (ac) lines.push([`${ac} all-conference player${ac > 1 ? 's' : ''}`, ac * BONUS.allConf]);
   const total = lines.reduce((a, l) => a + l[1], 0); const split = s.nil.split; const roster = Math.round((total * split) / 100);
   return { total, roster, recruiting: total - roster, spentRoster: 0, spentRecruiting: 0, lines, split, support: s.nil.support };

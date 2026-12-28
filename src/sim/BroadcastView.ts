@@ -1,16 +1,19 @@
 /** Draws a FullBasketballSim: arena, crowd, players, ball and the TV camera. */
 import * as THREE from 'three';
-import { FullBasketballSim, type SimEvent, type SimHudSnapshot, type Slot } from './FullBasketballSim';
+import { FullBasketballSim, type Pose, type Side, type SimEvent, type SimHudSnapshot, type SimPlay, type Slot } from './FullBasketballSim';
 import { buildCourtScene, type CourtScene, type CourtStyle } from './CourtBuilder';
 import { HumanoidRig, REF_KIT, kitFor } from './HumanoidMesh';
 import { CourtAudio } from './CourtAudio';
-import { HALF_L, HALF_W } from './CourtGeometry';
+import { HALF_L, HALF_W, HOOP_Z } from './CourtGeometry';
 import { BALL_RADIUS } from './ShotMath';
 
-export type Camera = 'broadcast' | 'baseline' | 'overhead'; export type Speed = 0 | 1 | 2 | 5 | 10;
+export type Camera = 'tv' | 'broadcast' | 'baseline' | 'overhead'; export type Speed = 0 | 1 | 2 | 5 | 10;
 const DT = 1 / 60;
+/** A saved play: thirty frames a second of everyone's position, enough to run it back from any angle. */
+export interface Clip { id: number; label: string; side: Side; weight: number; frames: Float32Array[]; half: number; clock: number }
+const POSES: Pose[] = ['run', 'shoot', 'layup', 'dunk', 'pass', 'contest', 'rebound', 'ftready']; const PER = 10; const FRAME = 5 + PER * 10; const KEEP = 30 * 7;
 export class BroadcastView {
-  readonly audio = new CourtAudio(); private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(30, 1, 0.1, 160); private gl: THREE.WebGLRenderer; private rigs: HumanoidRig[] = []; private refs: { rig: HumanoidRig; s: Slot }[] = []; private ball: THREE.Mesh; private court: CourtScene; private raf = 0; private last = 0; private acc = 0; private hud = 0; private speed: Speed = 1; private mode: Camera = 'broadcast'; private focus = new THREE.Vector3(); private camZ = 0; private ring: THREE.Mesh; private tag: THREE.Sprite; private tagFor = ''; private crowdU = { t: { value: 0 }, c: { value: 0 } }; private ro: ResizeObserver; private disposed = false; private slow = 0; private frames = 0;
+  readonly audio = new CourtAudio(); private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(30, 1, 0.1, 160); private gl: THREE.WebGLRenderer; private rigs: HumanoidRig[] = []; private refs: { rig: HumanoidRig; s: Slot }[] = []; private ball: THREE.Mesh; private court: CourtScene; private raf = 0; private last = 0; private acc = 0; private hud = 0; private speed: Speed = 1; private mode: Camera = 'tv'; readonly clips: Clip[] = []; private ring: Float32Array[] = []; private ringAt = 0; private pending: { id: number; label: string; side: Side; weight: number; at: number }[] = []; private replay: { clip: Clip; t: number; done: () => void; spin: number; x: number; z: number } | null = null; onPlay: (p: SimPlay) => void = () => {}; onTick: () => void = () => {}; private hold = 0; private focus = new THREE.Vector3(); private camZ = 0; private halo: THREE.Mesh; private tag: THREE.Sprite; private tagFor = ''; private crowdU = { t: { value: 0 }, c: { value: 0 } }; private ro: ResizeObserver; private disposed = false; private slow = 0; private frames = 0;
   constructor(private el: HTMLElement, readonly sim: FullBasketballSim, style: CourtStyle, private onHud: (s: SimHudSnapshot) => void, private quality: 'high' | 'low' = 'high') {
     this.gl = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); this.gl.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : 1.25)); this.gl.shadowMap.enabled = true; this.gl.shadowMap.type = THREE.PCFShadowMap; this.gl.toneMapping = THREE.ACESFilmicToneMapping; this.gl.toneMappingExposure = 1.12; el.appendChild(this.gl.domElement); this.gl.domElement.style.display = 'block'; this.gl.domElement.setAttribute('aria-label', 'Live game'); this.scene.background = new THREE.Color('#0c0d10'); this.scene.fog = new THREE.Fog('#0c0d10', 34, 70);
     this.scene.add(new THREE.HemisphereLight('#fff7ea', '#6d5237', 1.15)); const key = new THREE.DirectionalLight('#fffaf0', 2.3); key.position.set(7, 22, 5); key.castShadow = true; const m = quality === 'high' ? 2048 : 1024; key.shadow.mapSize.set(m, m); Object.assign(key.shadow.camera, { left: -17, right: 17, top: 12, bottom: -12, near: 5, far: 40 }); key.shadow.bias = -0.0006; key.shadow.normalBias = 0.02; this.scene.add(key); const fill = new THREE.DirectionalLight('#dfe9ff', 0.75); fill.position.set(14, 10, -12); this.scene.add(fill);
@@ -18,7 +21,7 @@ export class BroadcastView {
     for (const s of sim.slots) { const p = sim.teams[s.side].players[s.idx]; const r = new HumanoidRig(kits[s.side], s.side * 40 + s.idx, p.num, p.ht); this.rigs.push(r); this.scene.add(r.root); }
     for (const k of [0, 1]) { const rig = new HumanoidRig(REF_KIT, 900 + k, 0, 72); const s = { side: 0, spot: 0, idx: 0, x: k ? 7.75 : -7.1, z: 0, vx: 0, vz: 0, tx: 0, tz: 0, face: 0, sprint: 0, pose: 'run', poseT: 9, jump: 0, jumpT: -1, stun: 0 } as unknown as Slot; this.refs.push({ rig, s }); this.scene.add(rig.root); }
     this.ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_RADIUS, 28, 20), new THREE.MeshStandardMaterial({ map: ballTexture(), roughness: 0.62 })); this.ball.castShadow = true; this.scene.add(this.ball);
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.55, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthWrite: false })); this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.012; this.scene.add(this.ring); this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false })); this.tag.scale.set(2.6, 0.5, 1); this.scene.add(this.tag);
+    this.halo = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.55, 40), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.85, depthWrite: false })); this.halo.rotation.x = -Math.PI / 2; this.halo.position.y = 0.012; this.scene.add(this.halo); this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false })); this.tag.scale.set(2.6, 0.5, 1); this.scene.add(this.tag);
     this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(el); this.resize(); this.draw(0); this.onHud(sim.snapshot());
   }
   start() { this.last = performance.now(); const loop = (t: number) => { if (this.disposed) return; this.raf = requestAnimationFrame(loop); const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t; this.watch(dt); this.advance(dt); }; this.raf = requestAnimationFrame(loop); }
@@ -26,27 +29,49 @@ export class BroadcastView {
   private watch(dt: number) { this.frames++; if (dt > 0.036) this.slow++; if (this.frames >= 120) { if (this.slow > 80 && this.gl.getPixelRatio() > 0.8) { this.gl.setPixelRatio(Math.max(0.75, this.gl.getPixelRatio() * 0.72)); this.resize(); } this.frames = this.slow = 0; } }
   /** Runs the simulation for `dt` seconds of wall time at the chosen speed, then draws. */
   advance(dt: number) {
-    this.acc += dt * this.speed; let n = Math.min(24, Math.floor(this.acc / DT)); this.acc -= n * DT; if (this.acc > 0.4) this.acc = 0; while (n-- > 0 && !this.sim.over) this.sim.step(); for (const e of this.sim.events) this.react(e); this.sim.events.length = 0; this.draw(dt * Math.min(this.speed, 3)); this.hud += dt; if (this.hud > (this.speed > 2 ? 0.2 : 0.12)) { this.hud = 0; this.onHud(this.sim.snapshot()); }
+    if (this.replay) { this.playReplay(dt); return; } this.acc += dt * this.speed; let n = Math.min(24, Math.floor(this.acc / DT)); this.acc -= n * DT; if (this.acc > 0.4) this.acc = 0; const steps = n; while (n-- > 0 && !this.sim.over) this.sim.step(); for (const e of this.sim.events) this.react(e); this.sim.events.length = 0; this.flushPlays(); if (steps && this.speed <= 2) this.record(steps * DT); else if (this.speed > 2) this.ring.length = 0; this.draw(dt * Math.min(this.speed, 3)); this.hud += dt; if (this.hud > (this.speed > 2 ? 0.2 : 0.12)) { this.hud = 0; this.onHud(this.sim.snapshot()); }
   }
   private react(e: SimEvent) { this.audio.play(e); if (e === 'swish') this.court.ripple(this.sim.ballPos.z); if (e === 'cheer') this.crowdU.c.value = 1; if (e === 'groan') this.crowdU.c.value = Math.max(this.crowdU.c.value, 0.18); }
   setSpeed(s: Speed) { this.speed = s; this.audio.speed = s || 1; } setCamera(m: Camera) { this.mode = m; }
-  hudNow() { this.onHud(this.sim.snapshot()); }
+  hudNow() { this.flushPlays(); this.onHud(this.sim.snapshot()); }
+  /** Hands each play to the broadcast exactly once. */
+  flushPlays() { for (const p of this.sim.plays.splice(0)) this.onPlay(p); this.onTick(); }
+
+  // ------------------------------------------------------ replay recorder
+  private record(dt: number) {
+    this.hold += dt; if (this.hold < 1 / 30) return; this.hold = 0; const f = new Float32Array(FRAME); const b = this.sim.ballPos; f[0] = b.x; f[1] = b.y; f[2] = b.z; f[3] = this.sim.dribble; f[4] = this.sim.hand && this.sim.state === 'DRIBBLING' ? this.sim.slots.indexOf(this.sim.hand) : -1;
+    this.sim.slots.forEach((s, i) => { const o = 5 + i * PER; f[o] = s.x; f[o + 1] = s.z; f[o + 2] = s.vx; f[o + 3] = s.vz; f[o + 4] = s.face; f[o + 5] = FullBasketballSim.lift(s); f[o + 6] = POSES.indexOf(s.pose); f[o + 7] = s.poseT; f[o + 8] = s.idx; f[o + 9] = s.side === this.sim.offense ? 0 : 1; }); this.ring.push(f); if (this.ring.length > KEEP) this.ring.shift(); this.ringAt++;
+    for (let i = this.pending.length - 1; i >= 0; i--) { const p = this.pending[i]; if (this.ringAt < p.at) continue; this.pending.splice(i, 1); this.clips.push({ id: p.id, label: p.label, side: p.side, weight: p.weight, frames: this.ring.slice(-30 * 4), half: this.sim.half, clock: this.sim.clock }); if (this.clips.length > 14) this.clips.splice(this.clips.reduce((m, c, k) => (c.weight < this.clips[m].weight ? k : m), 0), 1); }
+  }
+  /** Marks the play that just happened. The clip is cut a beat later so the reaction is in it. */
+  bookmark(id: number, label: string, side: Side, weight: number) { if (this.speed > 2) return; this.pending.push({ id, label, side, weight, at: this.ringAt + 24 }); }
+  get replaying() { return !!this.replay; }
+  /** Runs a clip in slow motion from a circling camera, then goes back to live. */
+  playClip(clip: Clip, done: () => void = () => {}) { this.replay = { clip, t: 0, done, spin: clip.id % 2 ? 1 : -1, x: clip.frames[0]?.[0] ?? 0, z: clip.frames[0]?.[2] ?? 0 }; this.halo.visible = this.tag.visible = false; }
+  stopReplay() { const r = this.replay; this.replay = null; r?.done(); }
+  private playReplay(dt: number) {
+    const r = this.replay!; const n = r.clip.frames.length; r.t += dt * 30 * (r.t > n * 0.55 && r.t < n * 0.85 ? 0.42 : 0.72); if (r.t >= n - 1) { this.stopReplay(); return; } const i = Math.floor(r.t), u = r.t - i; const a = r.clip.frames[i], b = r.clip.frames[i + 1]; const L = (k: number) => a[k] + (b[k] - a[k]) * u; this.ball.position.set(L(0), L(1), L(2)); this.ball.rotation.x += dt * 3; const slow = dt * 0.6;
+    this.sim.slots.forEach((s, k) => { const o = 5 + k * PER; const p = this.sim.teams[s.side].players[a[o + 8]]; if (!p) return; let df = b[o + 4] - a[o + 4]; while (df > Math.PI) df -= Math.PI * 2; while (df < -Math.PI) df += Math.PI * 2; const fake = { ...s, x: L(o), z: L(o + 1), vx: a[o + 2], vz: a[o + 3], face: a[o + 4] + df * u, pose: POSES[a[o + 6]] ?? 'run', poseT: a[o + 7] + u / 30 } as Slot; this.rigs[k].dress(s.side * 40 + a[o + 8], p.num, p.ht); this.rigs[k].pose(fake, L(o + 5), slow, a[4] === k, L(3), a[o + 9] === 1); });
+    const hoop = Math.sign(r.clip.frames[Math.floor(n * 0.7)][2]) * HOOP_Z; const ang = (r.t / n) * 1.5 * r.spin + (hoop > 0 ? Math.PI : 0); const tall = this.cam.aspect < 1.05; const rad = tall ? 10.5 : 8.8; const ease = 1 - Math.exp(-dt * 2.6); r.x += (L(0) * 0.9 - r.x) * ease; r.z += (L(2) * 0.86 + hoop * 0.14 - r.z) * ease; const cx = r.x, cz = r.z; this.cam.up.set(0, 1, 0); this.cam.fov = tall ? 54 : 38; this.cam.updateProjectionMatrix(); this.cam.position.set(Math.max(-8.3, Math.min(8.3, cx + Math.sin(ang) * rad)), 3.1, Math.max(-15.2, Math.min(15.2, cz + Math.cos(ang) * rad))); this.cam.lookAt(cx, 1.15 + L(1) * 0.2, cz); this.crowdU.t.value += dt * 0.6; this.court.tick(dt); this.gl.render(this.scene, this.cam);
+  }
 
   private draw(dt: number) {
     const sim = this.sim; this.crowdU.t.value += dt; this.crowdU.c.value = Math.max(0.03, this.crowdU.c.value - dt * 0.42); this.court.tick(dt); const live = sim.state !== 'FREE_THROW' && sim.state !== 'TIPOFF';
     sim.slots.forEach((s, i) => { const p = sim.teams[s.side].players[s.idx]; this.rigs[i].dress(s.side * 40 + s.idx, p.num, p.ht); const has = s === sim.hand && sim.state === 'DRIBBLING'; this.rigs[i].pose(s, FullBasketballSim.lift(s), dt, has, sim.dribble, live && s.side !== sim.offense); });
     const b = sim.ballPos; this.ball.position.set(b.x, b.y, b.z); const v = sim.ball.linvel(); this.ball.rotation.x += v.z * dt * 2; this.ball.rotation.z -= v.x * dt * 2;
     this.refs.forEach(({ rig, s }, k) => { const tz = Math.max(-12.5, Math.min(12.5, b.z * (k ? 0.72 : 1.02) + (k ? 0 : Math.sign(b.z) * 1.5))); const dz = tz - s.z; s.vz = Math.max(-4.4, Math.min(4.4, dz * 1.4)); if (Math.abs(dz) < 0.5) s.vz = 0; s.z += s.vz * dt; s.face = Math.abs(s.vz) > 1.6 ? (s.vz > 0 ? 0 : Math.PI) : Math.atan2(b.x - s.x, b.z - s.z); rig.pose(s, 0, dt, false, 0, false); });
-    const h = sim.hand; this.ring.visible = this.tag.visible = !!h && !sim.over && this.speed <= 2; if (h) { this.ring.position.x = h.x; this.ring.position.z = h.z; (this.ring.material as THREE.MeshBasicMaterial).color.set(h.side ? sim.teams[1].color : sim.teams[0].color).lerp(new THREE.Color('#ffffff'), 0.25); const p = sim.teams[h.side].players[h.idx]; const n = p.name.split(' ').slice(1).join(' ') || p.name; if (this.tagFor !== n) { this.tagFor = n; const m = this.tag.material; m.map?.dispose(); m.map = labelTexture(n); m.needsUpdate = true; } this.tag.position.set(h.x + 0.95, 0.12, h.z); }
+    const h = sim.hand; this.halo.visible = this.tag.visible = !!h && !sim.over && this.speed <= 2; if (h) { this.halo.position.x = h.x; this.halo.position.z = h.z; (this.halo.material as THREE.MeshBasicMaterial).color.set(h.side ? sim.teams[1].color : sim.teams[0].color).lerp(new THREE.Color('#ffffff'), 0.25); const p = sim.teams[h.side].players[h.idx]; const n = p.name.split(' ').slice(1).join(' ') || p.name; if (this.tagFor !== n) { this.tagFor = n; const m = this.tag.material; m.map?.dispose(); m.map = labelTexture(n); m.needsUpdate = true; } this.tag.position.set(h.x + 0.95, 0.12, h.z); }
     this.camera(dt); this.gl.render(this.scene, this.cam);
   }
   private camera(dt: number) {
     const b = this.sim.ballPos; const k = 1 - Math.exp(-Math.max(dt, 0.001) * 2.1); const tall = this.cam.aspect < 1.05; const lead = this.sim.dir(this.sim.offense) * (this.sim.state === 'DRIBBLING' ? 1.6 : 0.6); this.camZ += (Math.max(-11, Math.min(11, b.z + lead)) - this.camZ) * k; const z = this.camZ; let P: [number, number, number], L: [number, number, number], fov: number;
     if (this.mode === 'overhead') { P = [0.01, tall ? 34 : 25, tall ? 0 : z * 0.35]; L = [0, 0, tall ? 0 : z * 0.35]; fov = tall ? 50 : 38; this.cam.up.set(tall ? 0 : 0, tall ? 0 : 0, 0).set(tall ? 1 : 1, 0, 0).multiplyScalar(-1); if (tall) this.cam.up.set(0, 0, -1); }
     else if (this.mode === 'baseline') { const e = this.sim.dir(this.sim.offense); this.focus.z += (e - this.focus.z) * k * 0.6; const q = this.focus.z; P = [b.x * 0.15 + 5.2, 6.4, q * (HALF_L + 5.4)]; L = [b.x * 0.4, 0.8, q * 6.4]; fov = tall ? 64 : 42; this.cam.up.set(0, 1, 0); }
-    else { P = tall ? [16.5, 10.4, z * 0.9] : [20.5, 10.6, z * 0.6]; L = tall ? [-0.6, 0.9, z * 0.97] : [-0.9, 0.6, z * 0.8]; fov = tall ? 44 : 29; this.cam.up.set(0, 1, 0); }
+    else if (this.mode === 'tv' && this.sim.state === 'FREE_THROW' && this.speed <= 2) { const e = this.sim.dir(this.sim.offense); P = [tall ? 6.5 : 5.4, 2.7, e * (HOOP_Z - 8.6)]; L = [-0.2, 1.75, e * (HOOP_Z - 1.2)]; fov = tall ? 58 : 40; this.cam.up.set(0, 1, 0); }
+    else { P = tall ? [16.5, 10.4, z * 0.9] : [20.5, 10.6, z * 0.6]; L = tall ? [-0.6, 0.9, z * 0.97] : [-0.9, 0.6, z * 0.8]; fov = tall ? 44 : 29; this.cam.up.set(0, 1, 0); if (this.mode === 'tv') { const up = this.sim.state === 'SHOT_IN_FLIGHT'; this.zoom += ((up ? 0.86 : 1) - this.zoom) * k * 1.6; fov *= this.zoom; L[1] += (1 - this.zoom) * 9; } }
     this.cam.fov = fov; this.cam.updateProjectionMatrix(); this.cam.position.set(...P); this.cam.lookAt(...L);
   }
+  private zoom = 1;
   private resize() { const w = this.el.clientWidth || 640, h = this.el.clientHeight || 360; this.gl.setSize(w, h, false); this.gl.domElement.style.width = '100%'; this.gl.domElement.style.height = '100%'; this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
 
   private arena(st: CourtStyle) {

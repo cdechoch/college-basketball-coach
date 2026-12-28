@@ -1,9 +1,10 @@
 import { defaultMinutes } from '../sim/GameRules';
 import { POSITIONS } from '../data/types';
+import { sitting } from './injuries';
 import type { Player } from './types';
 /** Fills starters and minutes from overall ratings. */
 export function autoDepth(roster: Player[]) {
-  const d = defaultMinutes(roster.map((p) => p.ovr), roster.map((p) => POSITIONS.indexOf(p.pos)), roster.map((p) => p.rs === 1));
+  const d = defaultMinutes(roster.map((p) => p.ovr), roster.map((p) => POSITIONS.indexOf(p.pos)), roster.map(sitting));
   roster.forEach((p, i) => { p.min = Math.round(d.share[i] * 40); p.spot = d.starters.indexOf(i); }); balance(roster);
 }
 /** Keeps the minutes total at 200 without touching anyone's order. */

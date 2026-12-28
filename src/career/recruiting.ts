@@ -8,6 +8,7 @@ import { Rng, clamp, hashSeed } from '../lib/rng';
 import { earlySigning, fmt, weekOf } from './calendar';
 import { forwardPool, promised, recruitAsk, wireAsk } from './nil';
 import { mail } from './mail';
+import { lastName, post, story } from './media';
 import type { BoardEntry, GameState } from './types';
 
 let real: RecruitRow[] = []; const memo = new Map<string, Recruit[]>();
@@ -102,11 +103,16 @@ export function nationalSignings(s: GameState, pull: number, includeUser = false
   }
 }
 function signElsewhere(s: GameState, r: Recruit, needs: Int16Array, rng: Rng) {
-  for (const x of suitors(s, r)) if (needs[x.tid] > 0 && rng.chance(0.7)) { s.signed[r.id] = x.tid; needs[x.tid]--; return x.tid; }
+  for (const x of suitors(s, r)) if (needs[x.tid] > 0 && rng.chance(0.7)) { s.signed[r.id] = x.tid; needs[x.tid]--; headline(s, r, x.tid); return x.tid; }
   const st = stateOf(r.home); const want = WANT[r.stars]; let best = -1, bv = -1e9; for (let k = 0; k < 24; k++) { const i = Math.floor(rng.next() * s.teams.length); if (needs[i] <= 0) continue; const v = -Math.abs(s.teams[i].prestige - want - 4) + closeness(st, TEAMS[i].state) * 5 + rng.next() * 8; if (v > bv) { bv = v; best = i; } }
   if (best >= 0) { s.signed[r.id] = best; needs[best]--; } return best;
 }
-export function commit(s: GameState, r: Recruit, cost: number) { s.signed[r.id] = s.uid; s.commits.push({ id: r.id, cost, season: s.season }); }
+export function commit(s: GameState, r: Recruit, cost: number) {
+  s.signed[r.id] = s.uid; s.commits.push({ id: r.id, cost, season: s.season }); headline(s, r, s.uid); const v = { p: lastName(r.name), pos: r.pos, home: r.home || 'parts unknown', stars: r.stars, cls: r.cls };
+  post(s, 'team', 'team.signing', s.uid, v); post(s, 'fan', 'fan.commit', s.uid, v); if (!r.real) { const x = post(s, 'player', 'player.commit', s.uid, v, { id: r.id, name: r.name, num: -1 } as never); delete x.pid; }
+}
+/** Commitments worth a story: yours, and five-stars anywhere. */
+function headline(s: GameState, r: Recruit, tid: number) { if (r.kind !== 'HS' || (tid !== s.uid && r.rank > 12)) return; const o = suitors(s, r).find((x) => x.tid !== tid)?.tid ?? s.uid; story(s, 'commit', { stars: r.stars, pos: r.pos, player: r.name, team: TEAMS[tid].name, rk: r.rank, cls: r.cls, o: TEAMS[o].name }, [tid], 'recruiting', tid === s.uid); }
 
 /** Everything that happens Monday morning. */
 export function recruitingWeek(s: GameState) {

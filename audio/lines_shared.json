@@ -1,0 +1,439 @@
+{
+ "pa": {
+  "HOME_THREE": [
+   "Three-point goal!",
+   "For three!",
+   "Count the three!"
+  ],
+  "HOME_BUCKET": [
+   "The basket is good."
+  ],
+  "HOME_TIMEOUT": [
+   "Timeout on the floor. Home team timeout."
+  ],
+  "AWAY_TIMEOUT": [
+   "Timeout, visitors."
+  ],
+  "MEDIA_TIMEOUT": [
+   "This is a media timeout."
+  ],
+  "FOUL_BONUS": [
+   "The home team is in the bonus."
+  ],
+  "DOUBLE_BONUS": [
+   "Double bonus. Two shots."
+  ],
+  "ONE_MINUTE": [
+   "One minute remaining in the half."
+  ],
+  "TWO_MINUTES": [
+   "Two minutes. Two minutes remaining."
+  ],
+  "SUB": [
+   "Now entering the game."
+  ],
+  "WELCOME": [
+   "Good evening, and welcome to tonight's game. Please rise, and make some noise."
+  ],
+  "NOISE": [
+   "Everybody on your feet!",
+   "Let's hear it!"
+  ]
+ },
+ "studio": {
+  "HT_INTRO_BLOWOUT": [
+   "Welcome to the halftime report. One team has completely dominated the first twenty minutes.",
+   "Halftime report time. One side came to play, and the other is still looking for the bus.",
+   "This is the halftime report. The scoreboard says it's over. The clock says there are twenty minutes left.",
+   "Welcome in at the half. It has been a long twenty minutes for one of these benches."
+  ],
+  "HT_INTRO_CLOSE": [
+   "Welcome to the halftime report. We have a heavyweight battle, right down to the wire.",
+   "Halftime report. You could cover both teams with one blanket.",
+   "Welcome in at the half. Nobody has blinked yet, and I don't think anybody plans to.",
+   "This is the halftime report, and this game is exactly what we hoped for."
+  ],
+  "HT_INTRO_MID": [
+   "Welcome to the halftime report. There's a little daylight here, but plenty of time to close it.",
+   "Halftime report. One team has the lead. Nobody in here thinks it's safe.",
+   "Welcome in at the half. There's a cushion, but it's a thin one.",
+   "This is the halftime report. We have a leader, and we have a long way to go."
+  ],
+  "HT_PLAY": [
+   "Here's one you'll want to see again.",
+   "Take another look at this.",
+   "And then there was this.",
+   "Watch how this one develops.",
+   "This was the one that got the building going.",
+   "Let's roll it back.",
+   "Here's the play they'll be talking about in the locker room."
+  ],
+  "HT_OUTRO": [
+   "Let's send it back courtside for the start of the second half.",
+   "Twenty more minutes to settle it. Back to the floor.",
+   "The teams are on their way out of the tunnel. Let's get you back to the action.",
+   "That's the first half. The second one starts right now."
+  ],
+  "PG_INTRO_CLOSE": [
+   "Welcome to the postgame show. That one took a few years off all of us.",
+   "Postgame show. If you left early, I feel sorry for you.",
+   "This is the postgame show. That could have gone either way, and it nearly did.",
+   "Welcome to the postgame show. Take a breath. We needed one too."
+  ],
+  "PG_INTRO_EASY": [
+   "Welcome to the postgame show. This one was settled early.",
+   "Postgame show. There was a winner, and there was not a lot of doubt.",
+   "This is the postgame show. The starters got some rest tonight.",
+   "Welcome to the postgame show. Not much suspense, but plenty to like."
+  ],
+  "PG_INTRO_UPSET": [
+   "Welcome to the postgame show. We have an upset to talk about.",
+   "Postgame show, and somebody's bracket just caught fire.",
+   "This is the postgame show. Raise your hand if you called it. Put your hand down.",
+   "Welcome to the postgame show. The better team on paper is going home with a loss."
+  ],
+  "PG_STAR": [
+   "He was the story tonight.",
+   "The player of the game, and it wasn't close.",
+   "When they needed a bucket, everybody in the gym knew who was getting the ball.",
+   "Take a bow, young man.",
+   "He made it look easy, and it was not easy."
+  ],
+  "PG_OUTRO": [
+   "For everyone here, thanks for watching. Good night.",
+   "That's it from us. Drive home safe, everybody.",
+   "We're out of time. We'll see you at the next one.",
+   "Thanks for being with us. Good night from the studio."
+  ],
+  "SEL_INTRO": [
+   "Welcome to the Selection Sunday reveal show. Seventy-six teams, one dream. Let's reveal your number one seeds.",
+   "It's Selection Sunday. The bracket is in my hands, and it's heavier than it looks. Seventy-six teams. Here we go.",
+   "Good evening, and welcome to Selection Sunday. Somewhere, thirty locker rooms are holding their breath.",
+   "This is the best hour of the year. The field is set at seventy-six, and we're about to show you every name."
+  ],
+  "SEL_EAST": [
+   "The top seed in the East region goes to...",
+   "On to the East. The one seed there is...",
+   "In the East, the team everybody will be chasing..."
+  ],
+  "SEL_WEST": [
+   "Heading out West, your number one seed is...",
+   "Out West, the committee went with...",
+   "The West region belongs, for now, to..."
+  ],
+  "SEL_SOUTH": [
+   "In the South region, claiming the one line...",
+   "Down South, your one seed...",
+   "The South region opens with..."
+  ],
+  "SEL_MIDWEST": [
+   "And in the Midwest, your number one seed...",
+   "In the Midwest, sitting on the top line...",
+   "The Midwest bracket starts with..."
+  ],
+  "SEL_LASTIN": [
+   "Sweating it out on the bubble, the last team into the field of seventy-six...",
+   "Some team has been staring at a television all day. They can breathe now. The last team in...",
+   "The very last name on the committee's list..."
+  ],
+  "SEL_FIRSTOUT": [
+   "And the toughest call of the day. The first team left out...",
+   "And one spot short, there's heartbreak for...",
+   "Somebody had to be seventy-seventh. It's..."
+  ],
+  "SEL_CINDERELLA": [
+   "Keep your eyes on a dangerous upset threat in round one...",
+   "Circle this name in pencil, then go over it in pen...",
+   "If you're looking for a team to ruin somebody's week..."
+  ],
+  "SEL_YOU_IN": [
+   "And yes, coach, your name was called. You're in.",
+   "And coach, you can put the phone down. You're in the field.",
+   "There's your name, coach. Now the real work starts."
+  ],
+  "SEL_YOU_OUT": [
+   "And there's no easy way to say it, coach. Your name was not called.",
+   "And coach, I'm sorry. We looked twice. It isn't there.",
+   "Coach, that's the whole bracket, and your school is not on it."
+  ],
+  "SEL_NIT": [
+   "The N I T field is set as well, twenty-four teams, with eight first-round byes.",
+   "For twenty-four more teams, the season goes on in the N I T."
+  ],
+  "SEL_CROWN": [
+   "And eight more teams are headed to Las Vegas for the College Basketball Crown.",
+   "And in Las Vegas, eight teams will play for the Crown."
+  ],
+  "SEL_OUTRO": [
+   "That's your bracket. Print it, fill it out, and don't blame us.",
+   "There it is. Fill it out, and good luck to you.",
+   "That's the field. The first games are two days away."
+  ],
+  "SEL_LOOK": [
+   "Let's look at the rest of this region.",
+   "That's a hard road for anybody.",
+   "There's a first-round game in there I would pay to see.",
+   "I would not want to be a five seed in this one.",
+   "Somebody in this region is getting sent home early."
+  ]
+ },
+ "radio": {
+  "host": {
+   "OPEN": [
+    "You're back on the late show, the phones are lit, and I already have a headache. Go ahead, caller.",
+    "Welcome in, night owls. It's the off-season, which means everybody's an expert. You're on the air.",
+    "Let's go right to the phones, because you people will not wait. Caller, make it good.",
+    "This is the show for people who can't sleep because of basketball. Line one, you're on.",
+    "All right, we've got a full board tonight. Let's go to the phones."
+   ],
+   "GOOD": [
+    "Hard to argue with the results. Let's hear from the head coach.",
+    "That's a fan who's enjoying himself. Here's the coach.",
+    "I can live with that. Let's hear what the coach had to say."
+   ],
+   "BAD": [
+    "Strong words. Here's what the coach had to say about it.",
+    "Take a breath, my friend. Here's what the coach told reporters.",
+    "Somebody get that man a glass of water. The coach had this to say."
+   ],
+   "MID": [
+    "That's fair. The coach was asked about it this week.",
+    "Fair enough. Not great, not terrible. Coach, your turn.",
+    "That's about where I am too. Here's the coach."
+   ],
+   "CLOSE": [
+    "There you have it. We'll take more calls after this.",
+    "And on that note, I'm going to need some coffee.",
+    "The lines are still full, but the clock is not. Same time tomorrow.",
+    "That's our time. Go to bed, all of you."
+   ]
+  },
+  "caller": {
+   "GREAT": [
+    "I've had season tickets for thirty years, and I have never been this happy. Build the man a statue. Build two!",
+    "I cried. I'm not ashamed. I called my dad, and he cried too. What a season!",
+    "My wife asked what I wanted for our anniversary. I said a second banner. She wasn't thrilled.",
+    "I painted the garage in school colors. The whole garage. Even the lawnmower.",
+    "I've been waiting my whole life for a season like this. I'm calling so somebody will believe it happened.",
+    "I named the dog after the coach. The cat is next."
+   ],
+   "GOOD": [
+    "Look, I'm greedy. That was fun, but I want more. One more shooter and we're cutting down nets.",
+    "I'll say it. We're ahead of schedule. I just hope nobody takes our coach.",
+    "I'm happy, but I'm not satisfied, if that makes sense. We're one big man away.",
+    "Good year. I'd take that every year. Actually no, I wouldn't. I want more.",
+    "I came around on this coach around Christmas. Don't tell my brother.",
+    "They're fun to watch again. I forgot what that was like."
+   ],
+   "MID": [
+    "I don't know what we are. Some nights we look great, and some nights I turn it off at halftime.",
+    "I'm patient, but I'm not that patient. Next year has to be the year.",
+    "I don't know what to feel. We beat people we shouldn't, and lose to people I've never heard of.",
+    "Every game was the same. Up eight, up two, down one, go to bed.",
+    "I'm not mad. I'm just tired.",
+    "It's a coin flip with this team, and I keep calling tails."
+   ],
+   "BAD": [
+    "I drove four hours to watch us lose by twenty. Four hours! In the rain!",
+    "I love this school, but my cat plays better transition defense.",
+    "I drove two hours to watch us miss eleven free throws. Two hours!",
+    "My son asked me why we're fans. I had no answer for him.",
+    "I've seen better ball movement at a retirement home.",
+    "I'm giving it one more year. I said that last year."
+   ],
+   "RECRUIT": [
+    "Everybody calm down. Have you seen this recruiting class? Help is on the way!",
+    "That class is the best thing to happen to this town since the new barbecue place.",
+    "Who do I thank for this recruiting class? Because I'd like to send flowers.",
+    "I watched the kid's highlights nine times. I should be working."
+   ],
+   "PORTAL": [
+    "I can't keep up with the roster. I bought a program, and it was wrong by the second half.",
+    "Half the roster is new every year. I need name tags.",
+    "Can we talk about the portal? I just learned these guys' names."
+   ]
+  },
+  "coach": {
+   "GREAT": [
+    "I'm proud of these guys. They earned every bit of it. Now we enjoy it for about a day.",
+    "You coach for thirty years hoping to have one group like this. I had one.",
+    "The credit goes to the players. I just tried to stay out of the way.",
+    "I told them to look around at each other, because you don't forget a team like that."
+   ],
+   "GOOD": [
+    "We took a step. I believe in this group, and I believe in where we're going.",
+    "We were better in March than we were in November. That's the job.",
+    "I liked our growth. I didn't like our free throws.",
+    "There's a next step, and everybody in that locker room knows what it is."
+   ],
+   "MID": [
+    "We weren't consistent enough, and that starts with me. We'll go back to work.",
+    "We weren't tough enough on the road. That's on me to fix.",
+    "We had good weeks and bad weeks. Good teams don't have both.",
+    "I'm not going to dress it up. It was an average year."
+   ],
+   "BAD": [
+    "Our fans deserve better than that. I hear them, and I agree with them. We'll fix it.",
+    "Nobody is more disappointed than I am. We'll look at everything, starting with me.",
+    "The fans deserve better. I believe we'll give it to them.",
+    "It was a hard year. The film was hard to watch too."
+   ]
+  }
+ },
+ "radio_es": {
+  "host": {
+   "OPEN": [
+    "Volvemos con el programa de la noche. Las líneas están llenas. Adelante, amigo.",
+    "Buenas noches a todos los que no pueden dormir por culpa del baloncesto. Primera llamada, adelante."
+   ],
+   "ANY": [
+    "Palabras fuertes. Escuchemos lo que dijo el entrenador.",
+    "Ahí queda dicho. El entrenador respondió así."
+   ],
+   "CLOSE": [
+    "Eso es todo por ahora. Seguimos después de la pausa.",
+    "Se nos acabó el tiempo. Buenas noches."
+   ]
+  },
+  "caller": {
+   "GREAT": [
+    "¡Treinta años con abono y nunca he sido tan feliz! ¡Que le hagan una estatua!",
+    "Pinté el garaje con los colores del equipo. Mi esposa todavía no me habla."
+   ],
+   "GOOD": [
+    "Estuvo bien, pero yo quiero más. Un tirador más y cortamos las redes.",
+    "Me volvieron a ilusionar, y eso no pasaba hace años."
+   ],
+   "MID": [
+    "No sé qué somos. Unas noches parecemos campeones, y otras apago la tele al descanso.",
+    "Ganamos los difíciles y perdemos los fáciles. No lo entiendo."
+   ],
+   "BAD": [
+    "Manejé cuatro horas para vernos perder por veinte. ¡Cuatro horas, y lloviendo!",
+    "Manejé dos horas para ver once tiros libres fallados. ¡Dos horas!"
+   ]
+  },
+  "coach": {
+   "GREAT": [
+    "Estoy orgulloso de estos muchachos. Se lo ganaron todo.",
+    "El mérito es de los jugadores. Yo solo traté de no estorbar."
+   ],
+   "GOOD": [
+    "Dimos un paso adelante. Creo en este grupo.",
+    "Terminamos mejor de lo que empezamos. Ese es el trabajo."
+   ],
+   "MID": [
+    "Nos faltó constancia, y eso empieza conmigo.",
+    "No fuimos lo bastante fuertes fuera de casa. Eso me toca a mí."
+   ],
+   "BAD": [
+    "Nuestra afición merece más. La escucho, y tiene razón.",
+    "Nadie está más decepcionado que yo. Vamos a revisar todo."
+   ]
+  }
+ },
+ "radio_fr": {
+  "host": {
+   "OPEN": [
+    "De retour dans l'émission du soir. Le standard explose. Allez-y, on vous écoute.",
+    "Bonsoir à tous ceux que le basket empêche de dormir. Premier appel, on vous écoute."
+   ],
+   "ANY": [
+    "Des mots forts. Écoutons la réponse de l'entraîneur.",
+    "C'est dit. Voici la réponse de l'entraîneur."
+   ],
+   "CLOSE": [
+    "Voilà. On reprend vos appels juste après la pause.",
+    "C'est tout pour ce soir. Bonne nuit."
+   ]
+  },
+  "caller": {
+   "GREAT": [
+    "Trente ans d'abonnement, et je n'ai jamais été aussi heureux ! Faites-lui une statue !",
+    "J'ai repeint le garage aux couleurs de l'équipe. Ma femme ne me parle plus."
+   ],
+   "GOOD": [
+    "C'était bien, mais j'en veux plus. Encore un tireur et on décroche le titre.",
+    "Ils m'ont redonné envie d'y croire, et ça faisait des années."
+   ],
+   "MID": [
+    "Je ne sais plus quoi penser. Un soir on est superbes, le lendemain j'éteins à la mi-temps.",
+    "On gagne les matchs difficiles et on perd les faciles. Je ne comprends pas."
+   ],
+   "BAD": [
+    "J'ai roulé quatre heures pour nous voir perdre de vingt points. Quatre heures !",
+    "Deux heures de route pour voir onze lancers francs ratés. Deux heures !"
+   ]
+  },
+  "coach": {
+   "GREAT": [
+    "Je suis fier de ces garçons. Ils ont tout mérité.",
+    "Le mérite revient aux joueurs. Moi, j'ai surtout évité de les gêner."
+   ],
+   "GOOD": [
+    "On a franchi une étape. Je crois en ce groupe.",
+    "On a mieux fini qu'on n'a commencé. C'est ça, le travail."
+   ],
+   "MID": [
+    "On a manqué de régularité, et ça commence par moi.",
+    "On n'a pas été assez solides à l'extérieur. C'est ma responsabilité."
+   ],
+   "BAD": [
+    "Nos supporters méritent mieux. Je les entends, et ils ont raison.",
+    "Personne n'est plus déçu que moi. On va tout revoir."
+   ]
+  }
+ },
+ "radio_pt": {
+  "host": {
+   "OPEN": [
+    "Estamos de volta com o programa da noite. As linhas estão cheias. Pode falar, amigo.",
+    "Boa noite a todos que não dormem por causa do basquete. Primeira ligação, pode falar."
+   ],
+   "ANY": [
+    "Palavras fortes. Vamos ouvir o que o treinador disse.",
+    "Está dito. O treinador respondeu assim."
+   ],
+   "CLOSE": [
+    "É isso. Voltamos com mais ligações depois do intervalo.",
+    "Nosso tempo acabou. Boa noite."
+   ]
+  },
+  "caller": {
+   "GREAT": [
+    "Trinta anos de arquibancada e nunca fui tão feliz! Façam uma estátua para ele!",
+    "Pintei a garagem com as cores do time. Minha esposa ainda não fala comigo."
+   ],
+   "GOOD": [
+    "Foi bom, mas eu quero mais. Mais um arremessador e a gente leva o título.",
+    "Eles me fizeram acreditar de novo, e isso não acontecia há anos."
+   ],
+   "MID": [
+    "Não sei o que somos. Uma noite somos ótimos, na outra eu desligo no intervalo.",
+    "Ganhamos os jogos difíceis e perdemos os fáceis. Não dá para entender."
+   ],
+   "BAD": [
+    "Dirigi quatro horas para ver a gente perder por vinte. Quatro horas, na chuva!",
+    "Dirigi duas horas para ver onze lances livres errados. Duas horas!"
+   ]
+  },
+  "coach": {
+   "GREAT": [
+    "Tenho orgulho desses rapazes. Eles mereceram tudo.",
+    "O mérito é dos jogadores. Eu só tentei não atrapalhar."
+   ],
+   "GOOD": [
+    "Demos um passo à frente. Eu acredito neste grupo.",
+    "Terminamos melhor do que começamos. Esse é o trabalho."
+   ],
+   "MID": [
+    "Faltou regularidade, e isso começa por mim.",
+    "Não fomos fortes o bastante fora de casa. Isso é comigo."
+   ],
+   "BAD": [
+    "Nossa torcida merece mais. Eu escuto, e ela tem razão.",
+    "Ninguém está mais decepcionado do que eu. Vamos rever tudo."
+   ]
+  }
+ }
+}

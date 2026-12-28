@@ -1,0 +1,35 @@
+/** Halftime and postgame shows: a studio read, the numbers, and the best plays run back in 3D. */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { SkipForward } from 'lucide-react';
+import { STAT, STAT_N } from '../data/types';
+import type { LiveTeam, SimHudSnapshot } from '../sim/FullBasketballSim';
+import type { Clip } from '../sim/BroadcastView';
+import { StudioPlayer, liveRecap, recordedRecap, type LiveCue, type ReportFacts } from '../broadcast/studio';
+import { hub } from '../broadcast/AudioHub';
+import { booth, type Network } from '../broadcast/booths';
+import { Button } from './ui';
+import { onColor } from '../lib/color';
+
+const clock = (c: Clip) => `${Math.floor(c.clock / 60)}:${String(Math.floor(c.clock % 60)).padStart(2, '0')} ${c.half === 1 ? '1st half' : c.half === 2 ? '2nd half' : 'overtime'}`;
+export function GameShow({ kind, h, T, network, clips, play, stop, onClose }: { kind: 'half' | 'post'; h: SimHudSnapshot; T: [LiveTeam, LiveTeam]; network: Network; clips: Clip[]; play: (c: Clip) => Promise<void>; stop: () => void; onClose: () => void }) {
+  const [line, setLine] = useState(''); const [rolling, setRolling] = useState<Clip | null>(null); const [third, setThird] = useState<{ a: string; b: string } | null>(null); const player = useRef<StudioPlayer | null>(null); const src = useRef<AudioBufferSourceNode | null>(null); const b = booth(network);
+  const stat = (k: 0 | 1, i: number, s: number) => h.box[(k * 15 + i) * STAT_N + s]; const sum = (k: 0 | 1, s: number) => T[k].players.reduce((a, _, i) => a + stat(k, i, s), 0); const top = (k: 0 | 1) => T[k].players.map((p, i) => ({ p, i, v: stat(k, i, STAT.PTS) + stat(k, i, STAT.AST) + (stat(k, i, STAT.ORB) + stat(k, i, STAT.DRB)) * 0.7 })).sort((x, y) => y.v - x.v).slice(0, 2);
+  const best = useMemo(() => [...clips].filter((c) => kind === 'post' || c.half === 1).sort((x, y) => y.weight - x.weight).slice(0, 3).sort((x, y) => x.id - y.id), [kind]); // eslint-disable-line react-hooks/exhaustive-deps
+  const statLine = (c: Clip) => { const n = c.label.split(',')[0]; const i = T[c.side].players.findIndex((p) => p.name.includes(n)); return i < 0 ? '' : `${stat(c.side, i, STAT.PTS)} points, ${stat(c.side, i, STAT.FGM)} of ${stat(c.side, i, STAT.FGA)}`; };
+  const roll = async (c: Clip, a?: string, d?: string) => { setRolling(c); setThird({ a: a ?? c.label, b: d ?? statLine(c) }); await play(c); setRolling(null); setThird(null); };
+  useEffect(() => {
+    let dead = false; const pl = (player.current = new StudioPlayer()); const w = h.score[0] >= h.score[1] ? 0 : 1; const facts: ReportFacts = { kind: kind === 'half' ? 'HALFTIME_REPORT' : 'POSTGAME_RECAP', network, home: { name: T[0].name, score: h.score[0] }, away: { name: T[1].name, score: h.score[1] }, upset: !!T[1 - w].rank && !T[w].rank, plays: best.map((c) => ({ play_id: String(c.id), clock: clock(c), desc: c.label, player: c.label.split(',')[0], stat_line: statLine(c) })) };
+    void (async () => {
+      const live = await liveRecap(facts); if (dead) return;
+      if (live && hub.ctx) { setLine(live.headline); const s = (src.current = hub.ctx.createBufferSource()); s.buffer = live.audio; s.connect(hub.bus('voice')); s.start(); const t0 = performance.now(); for (const q of live.cues as LiveCue[]) { await new Promise((r) => setTimeout(r, Math.max(0, q.start_sec * 1000 - (performance.now() - t0)))); if (dead) return; setLine(q.narration); const c = best.find((x) => String(x.id) === q.play_id); if (c) void roll(c, q.lower_third_title, q.lower_third_stat); } return; }
+      const steps = await recordedRecap(facts); if (dead) return; void pl.run(steps, { bed: 'studio', onStep: (s) => { setLine(s.text); }, wait: async (s) => { const c = best.find((x) => s.key === `play:${x.id}`); if (c && !dead) await roll(c); }, onDone: () => setLine('') });
+    })(); return () => { dead = true; pl.stop(); try { src.current?.stop(); } catch { /* finished */ } };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (rolling) return <div className="absolute inset-x-0 bottom-0 p-3 sm:p-4 flex items-end justify-between gap-3 text-white"><div className="rounded-md overflow-hidden flex shadow-lg max-w-[78%]" style={{ background: b.bar }}><span className="w-1.5" style={{ background: T[rolling.side].color }} /><div className="px-3.5 py-2"><div className="text-[12px]" style={{ color: b.accent }}>{clock(rolling)}</div><div className="font-bold">{third?.a}</div><div className="text-[13px] text-white/80 num">{third?.b}</div></div></div><button className="h-10 px-3 rounded-lg bg-black/75 hover:bg-black inline-flex items-center gap-2" onClick={stop}><SkipForward size={16} strokeWidth={1.5} />Next</button></div>;
+  const Row = ({ l, a, c }: { l: string; a: string | number; c: string | number }) => <tr><td className="num text-right pr-4 py-1 font-medium">{a}</td><td className="text-white/70 text-center text-[13px] px-2">{l}</td><td className="num pl-4 py-1 font-medium">{c}</td></tr>;
+  return <div className="absolute inset-0 bg-black/70 grid place-items-center p-3 sm:p-6 text-white overflow-auto"><div className="rise w-full max-w-2xl rounded-xl overflow-hidden shadow-lg" style={{ background: b.bar }}><header className="flex items-center justify-between px-4 h-10" style={{ background: b.accent, color: '#15171b' }}><span className="font-bold">{kind === 'half' ? 'Halftime report' : 'Postgame show'}</span><span className="font-bold text-[13px]">{b.name}</span></header>
+    <div className="p-4 sm:p-5"><div className="grid grid-cols-2 gap-3">{([1, 0] as const).map((k) => <div key={k} className="rounded-lg px-4 py-3 flex items-center justify-between" style={{ background: T[k].color, color: onColor(T[k].color) }}><span className="font-bold truncate">{T[k].name}</span><span className="text-3xl font-bold num">{h.score[k]}</span></div>)}</div>
+      <table className="mx-auto my-4 text-white"><tbody><Row l="Field goals" a={`${sum(1, STAT.FGM)}-${sum(1, STAT.FGA)}`} c={`${sum(0, STAT.FGM)}-${sum(0, STAT.FGA)}`} /><Row l="Threes" a={`${sum(1, STAT.TPM)}-${sum(1, STAT.TPA)}`} c={`${sum(0, STAT.TPM)}-${sum(0, STAT.TPA)}`} /><Row l="Rebounds" a={sum(1, STAT.ORB) + sum(1, STAT.DRB)} c={sum(0, STAT.ORB) + sum(0, STAT.DRB)} /><Row l="Turnovers" a={sum(1, STAT.TOV)} c={sum(0, STAT.TOV)} /></tbody></table>
+      <div className="grid sm:grid-cols-2 gap-x-8 gap-y-1.5">{([1, 0] as const).map((k) => <ul key={k} className="grid gap-1.5">{top(k).map(({ p, i }) => <li key={i} className="flex justify-between gap-3"><span className="truncate">{p.name}</span><span className="num text-white/75 whitespace-nowrap">{stat(k, i, STAT.PTS)} pts, {stat(k, i, STAT.ORB) + stat(k, i, STAT.DRB)} reb</span></li>)}</ul>)}</div>
+      {line && <p className="mt-4 pt-4 border-t border-white/15 min-h-12">{line}</p>}<div className="mt-4 flex flex-wrap gap-2 justify-end">{best.map((c) => <button key={c.id} className="h-9 px-3 rounded-lg bg-white/10 hover:bg-white/20 text-[13px]" onClick={() => void roll(c)}>{c.label}</button>)}<Button kind="primary" onClick={onClose}>{kind === 'half' ? 'Start the second half' : 'Done'}</Button></div></div></div></div>;
+}

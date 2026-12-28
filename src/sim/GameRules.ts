@@ -43,6 +43,8 @@ export interface Rotation {
   pos: Uint8Array;
   /** Preferred starter at each spot. */
   starters: Int32Array;
+  /** Game second until which the coach's own substitution stands. */
+  hold?: Float64Array;
 }
 
 /**
@@ -50,16 +52,16 @@ export interface Rotation {
  * A player leaves when he is out, in foul trouble, under 55% stamina, or well past his minutes.
  * @param elapsed seconds played, @param left seconds left in regulation or overtime, @param margin this team's lead
  */
-export function planSubs(t: Rotation, elapsed: number, left: number, margin: number, firstHalf: boolean, onSwap?: (spot: number, out: number, inn: number) => void): number {
+export function planSubs(t: Rotation, elapsed: number, left: number, margin: number, firstHalf: boolean, onSwap?: (spot: number, out: number, inn: number) => void, forcedOnly = false): number {
   const closing = !firstHalf && left < 270 && margin > -14 && margin < 14;
   const garbage = !firstHalf && left < 330 && (margin > 21 || margin < -24);
   let swaps = 0;
   for (let s = 0; s < 5; s++) {
-    const p = t.on[s]; let need = 0;
+    const p = t.on[s]; let need = 0; if (!t.out[p] && (forcedOnly || (t.hold && t.hold[p] > elapsed && t.stamina[p] > 0.32))) continue;
     if (t.out[p]) need = 9;
     else if (closing) {
       const st = t.starters[s];
-      if (st !== p && !t.isOn[st] && !t.out[st] && t.stamina[st] > 0.4) { swap(t, s, st, onSwap); swaps++; continue; }
+      if (st !== p && !t.isOn[st] && !t.out[st] && !(t.hold && t.hold[st] > elapsed) && t.stamina[st] > 0.4) { swap(t, s, st, onSwap); swaps++; continue; }
       if (t.stamina[p] < 0.3) need = 2;
     } else {
       const pf = t.pf[p];
@@ -72,6 +74,7 @@ export function planSubs(t: Rotation, elapsed: number, left: number, margin: num
     let best = -1, bs = -1e9;
     for (let j = 0; j < t.n; j++) {
       if (t.isOn[j] || t.out[j]) continue;
+      if (need < 9 && t.hold && t.hold[j] > elapsed) continue;
       if (t.target[j] <= 0 && need < 9 && !garbage) continue;
       if (need < 9 && t.stamina[j] < RULES.restedStamina) continue;
       if (need < 9 && (firstHalf ? t.pf[j] >= 3 : t.pf[j] >= 4 && left > 420)) continue;
@@ -86,7 +89,7 @@ export function planSubs(t: Rotation, elapsed: number, left: number, margin: num
   }
   return swaps;
 }
-function swap(t: Rotation, s: number, inn: number, cb?: (spot: number, out: number, inn: number) => void) {
+export function swap(t: Rotation, s: number, inn: number, cb?: (spot: number, out: number, inn: number) => void) {
   const out = t.on[s]; t.on[s] = inn; t.isOn[out] = 0; t.isOn[inn] = 1; cb?.(s, out, inn);
 }
 
