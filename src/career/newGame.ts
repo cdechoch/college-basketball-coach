@@ -8,7 +8,10 @@ import { freshCoach, makeAssistant, setGoals } from './coach';
 import { nextPhase, playDay } from './advance';
 import { dirty, poll, rankTeams, record } from './league';
 import { mail } from './mail';
+import { media } from './media';
 import { autoPortal } from './offseason';
+import { upgrade } from './save';
+import { applyMembership } from './realign';
 import { nationalSignings, setRealRecruits, weeklyHours } from './recruiting';
 import { recruitAsk } from './nil';
 import { recruit } from './recruiting';
@@ -27,7 +30,7 @@ export async function createGame(o: NewGameOptions, progress?: (msg: string, pct
   for (const t of teams) while (t.roster.length < 13) { const src = t.roster[t.roster.length - 1]; t.roster.push({ ...src, id: id++, name: personName(new Rng(id)), r: src.r.map((v) => Math.max(30, v - 5)), ovr: src.ovr - 5, st: new Array(STAT_N).fill(0), hist: [], num: 40 + (id % 10) }); }
   const srng = new Rng(hashSeed(seed, 'myStaff')); const lvl = 26 + TEAMS[o.tid].prestige * 0.45;
   const s: GameState = { v: 1, id: `${Date.now().toString(36)}${(seed % 1679616).toString(36)}`, seed, created: new Date().toISOString(), saved: '', path: o.path, start: o.start, rules: o.rules, season, day: 0, phase: 'season', uid: o.tid, nextId: 100000, coach: freshCoach(o.name.trim() || 'Coach', o.age, o.alma, { ...o.attrs }), staff: [0, 1, 2].map((k) => makeAssistant(srng, 90000 + k, lvl)), pool: [], teams, games: [], others: file.others, hours: 0, week: 0, board: {}, commits: [], signed: {}, campDays: 3, nil: { total: 0, roster: 0, recruiting: 0, spentRoster: 0, spentRecruiting: 0, lines: [], split: 55, support: 0 }, off: null, jobs: [], fired: false, ap: [], apPrev: [], mail: [], confT: [], ncaa: null, nit: null, nonconf: [], mte: null, focus: 0, honors: [], awards: null, shows: [], dataThrough: -1 };
-  teams[o.tid].coach = o.name; dirty();
+  applyMembership(null); upgrade(s); teams[o.tid].coach = o.name; dirty();
   const asOf = dayOf(season, new Date(`${file.asOf}T12:00:00`)); s.dataThrough = live ? asOf : -1;
   s.games = (file.games as GameRow[]).filter((g) => live || (g[1] < 1000 && g[2] < 1000)).map((g) => ({ d: g[0], h: g[1], a: g[2], n: (g[3] & 1) as 0 | 1, c: ((g[3] >> 1) & 1) as 0 | 1, t: 0 as const, ...(live && g.length > 5 ? { hs: g[4], as: g[5], real: 1 as const } : {}) }));
   if (o.start === 'tipoff') {
@@ -39,11 +42,11 @@ export async function createGame(o: NewGameOptions, progress?: (msg: string, pct
   rankTeams(s); poll(s); s.hours = weeklyHours(s); s.week = weekOf(s.day);
   const today = o.start === 'today' ? dayOf(season, o.now ?? new Date()) : titleDay(season) + 1; let k = 0;
   while (s.phase === 'season' && s.day < today && k++ < 400) { playDay(s); if (k % 12 === 0) await say(o.start === 'next' ? `Playing out ${label(season)}` : 'Catching up to today', 0.25 + Math.min(0.5, (s.day / 160) * 0.5)); }
-  if (o.start === 'today' && s.phase === 'season') { Object.assign(h, { w: 0, l: 0, xp: 0, security: 60, bids: 0, tourneyWins: 0, finalFours: 0, titles: 0, confTitles: 0, hist: [] }); s.mail = []; autoDepth(teams[o.tid].roster); setGoals(s); s.board = {}; welcome(s); await say('Ready', 1); return s; }
+  if (o.start === 'today' && s.phase === 'season') { Object.assign(h, { w: 0, l: 0, xp: 0, security: 60, bids: 0, tourneyWins: 0, finalFours: 0, titles: 0, confTitles: 0, hist: [] }); s.mail = []; s.media = undefined; media(s); autoDepth(teams[o.tid].roster); setGoals(s); s.board = {}; welcome(s); await say('Ready', 1); return s; }
   if (o.start === 'next') {
     await say('Running the offseason', 0.8); s.fired = false; let g = 0; while (s.phase !== 'camps' && g++ < 12) { if (s.phase === 'portal') autoPortal(s); nextPhase(s); }
   }
-  Object.assign(h, { w: 0, l: 0, xp: 0, security: 60, bids: 0, tourneyWins: 0, finalFours: 0, titles: 0, confTitles: 0, hist: [], attrs: { ...o.attrs }, age: o.age }); s.fired = false; s.mail = []; s.honors.forEach((x) => delete x.you); s.hours = weeklyHours(s) * 2; autoDepth(s.teams[o.tid].roster); welcome(s); await say('Ready', 1); return s;
+  Object.assign(h, { w: 0, l: 0, xp: 0, security: 60, bids: 0, tourneyWins: 0, finalFours: 0, titles: 0, confTitles: 0, hist: [], attrs: { ...o.attrs }, age: o.age }); s.fired = false; s.mail = []; s.media!.posts = []; s.honors.forEach((x) => delete x.you); s.hours = weeklyHours(s) * 2; autoDepth(s.teams[o.tid].roster); welcome(s); await say('Ready', 1); return s;
 }
 function welcome(s: GameState) {
   const T = TEAMS[s.uid]; const t = s.teams[s.uid];
