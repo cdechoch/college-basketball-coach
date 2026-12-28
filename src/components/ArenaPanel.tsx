@@ -1,0 +1,12 @@
+/** A school's home floor: photo and facts from Wikipedia with credit, plus how hard it is to win there. */
+import { useEffect, useState } from 'react';
+import { TEAMS } from '../data/loader';
+import { useGame } from '../career/store';
+import { arenaCapacity, cachedArena, homeRecord, loadArena, toughness, type ArenaFacts } from '../career/arenas';
+import { Crest, Panel, Stat, ord } from './ui';
+export function ArenaPanel({ id }: { id: number }) {
+  const s = useGame(); const T = TEAMS[id]; const [a, setA] = useState<ArenaFacts | null | undefined>(() => cachedArena(id) ?? undefined); useEffect(() => { let on = true; setA(cachedArena(id) ?? undefined); void loadArena(id).then((x) => { if (on) setA(x); }); return () => { on = false; }; }, [id]); const [w, l] = homeRecord(s, id); const name = T.arena.replace(/\s*\([^)]*\)/, '') || 'Home floor'; const cap = arenaCapacity(id, s.teams[id].prestige);
+  return <Panel flush><div className="grid md:grid-cols-[1.25fr_1fr]"><div className="relative min-h-52 md:min-h-72 bg-raise md:rounded-l-xl overflow-hidden">{a?.image ? <img src={a.image.src} alt={a.title} className="absolute inset-0 size-full object-cover" referrerPolicy="no-referrer" /> : <div className="absolute inset-0 maple grid place-items-center"><Crest id={id} size={120} /></div>}</div>
+    <div className="p-5 flex flex-col gap-4"><div><h2 className="text-xl font-medium">{name}</h2><p className="text-ink2">{[T.city, T.state].filter(Boolean).join(', ')}</p></div><div className="grid grid-cols-2 gap-4"><Stat label="Capacity" value={cap.toLocaleString('en-US')} note={a?.capacity ? undefined : 'Estimated'} /><Stat label="Opened" value={a?.opened ?? '-'} /><Stat label="Toughest places to play" value={ord(toughness(s, id))} /><Stat label="At home this season" value={`${w}-${l}`} /></div>{a === undefined ? <p className="text-ink2 text-[13px]" role="status">Looking it up</p> : a ? <p className="text-ink2 text-[13px] line-clamp-6">{a.text}</p> : <p className="text-ink2 text-[13px]">No article found for this building, or you are offline.</p>}
+      {a && <p className="text-mute text-[12px] mt-auto">{a.image && <>Photo: {a.image.credit}, <a className="underline" href={a.image.page} target="_blank" rel="noreferrer">{a.image.license}</a>. </>}Text from <a className="underline" href={a.url} target="_blank" rel="noreferrer">Wikipedia</a>, CC BY-SA 4.0.</p>}</div></div></Panel>;
+}

@@ -18,7 +18,7 @@ const TOP = new Set([...TEAMS].sort((a, b) => b.prestige - a.prestige).slice(0, 
 export default function Start() {
   const [step, setStep] = useState<'home' | 'path' | 'coach' | 'team' | 'make'>('home'); const [saves, setSaves] = useState(listSaves); const file = useRef<HTMLInputElement>(null);
   const [path, setPath] = useState<'career' | 'open'>('career'); const [start, setStart] = useState<'today' | 'tipoff' | 'next'>('today'); const [name, setName] = useState(''); const [age, setAge] = useState(38); const [alma, setAlma] = useState('');
-  const [rules, setRules] = useState<Rules>({ earlyDraft: true, dealbreaker: true, fiveYear: false, realRosters: true, halfMin: 20 }); const base = path === 'career' ? 34 : 58; const pts = 36; const [plus, setPlus] = useState<Record<AttrKey, number>>({ training: 6, offense: 6, defense: 6, discipline: 6, scouting: 6, charisma: 6 });
+  const [rules, setRules] = useState<Rules>({ earlyDraft: true, dealbreaker: true, injuries: true, pcsa: true, realign: true, fiveYear: false, realRosters: true, halfMin: 20 }); const base = path === 'career' ? 34 : 58; const pts = 36; const [plus, setPlus] = useState<Record<AttrKey, number>>({ training: 6, offense: 6, defense: 6, discipline: 6, scouting: 6, charisma: 6 });
   const [tid, setTid] = useState(-1); const [msg, setMsg] = useState(''); const [pct, setPct] = useState(0); const [ask, setAsk] = useState(0);
   const now = new Date(); const day = dayOf(DATA_SEASON, now); const live = day >= 0 && day <= titleDay(DATA_SEASON); const spent = ATTR_KEYS.reduce((a, k) => a + plus[k], 0);
 
@@ -48,8 +48,11 @@ export default function Start() {
       <Choice title="When do you start?" value={start} set={setStart} items={[['today', `Today, ${label(DATA_SEASON)}`, live ? `Take over on ${dateOf(DATA_SEASON, day).toUTCString().slice(5, 16)} with the real record, roster and remaining schedule.` : `${label(DATA_SEASON)} is over, so you arrive in time for the offseason.`], ['tipoff', `Opening night, ${label(DATA_SEASON)}`, 'Same rosters and schedule, but every game is still to be played.'], ['next', `Preseason, ${label(DATA_SEASON + 1)}`, `The rest of ${label(DATA_SEASON)} plays out without you. You begin at the high school camps.`]]} />
       <section><h2 className="font-medium mb-3">House rules</h2><div className="bg-panel border border-line rounded-xl divide-y divide-line">
         <Check on={rules.realRosters} set={(v) => setRules({ ...rules, realRosters: v })} title="Real 2026-27 rosters" text="Off builds 13 fictional players for every school." />
-        <Check on={rules.earlyDraft} set={(v) => setRules({ ...rules, earlyDraft: v })} title="Early NBA Draft entry" text="Juniors and seniors rated 84 or better who score 18 a game declare." />
+        <Check on={rules.earlyDraft} set={(v) => setRules({ ...rules, earlyDraft: v })} title="Early NBA Draft entry" text="Top players of any class can declare, based on rating, potential and scoring." />
         <Check on={rules.dealbreaker} set={(v) => setRules({ ...rules, dealbreaker: v })} title="Playing-time dealbreaker" text="Four and five-star players, or anyone rated 75 or better, leave if they average under 12 minutes." />
+        <Check on={rules.injuries !== false} set={(v) => setRules({ ...rules, injuries: v })} title="Injuries" text="Players get hurt, heal on the staff's timetable, and can play through some of it at a cost." />
+        <Check on={rules.pcsa !== false} set={(v) => setRules({ ...rules, pcsa: v })} title="One free transfer" text="Protect College Sports Act rules. A second transfer sits out a year unless he graduated or his coach left." />
+        <Check on={rules.realign !== false} set={(v) => setRules({ ...rules, realign: v })} title="Conference realignment" text="Leagues add and lose members each spring. Your school can get an invitation." />
         <Check on={rules.fiveYear} set={(v) => setRules({ ...rules, fiveYear: v })} title="Five years to play five" text="The NCAA's June 2026 model: a fifth season for everyone and no redshirts. Off keeps four seasons plus a redshirt year." />
       </div></section></div>}
     {step === 'coach' && <div className="grid gap-8 md:grid-cols-[1fr_1.4fr]">
