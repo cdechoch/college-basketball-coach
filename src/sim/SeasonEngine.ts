@@ -4,7 +4,7 @@ import { selectionDay, tipDay } from '../career/calendar';
 import type { ConferenceInfo, TeamInfo } from '../data/types';
 import { playGame, type SimTeam } from './HeadlessGame';
 
-export interface SchedGame { d: number; h: number; a: number; n: 0 | 1; c: 0 | 1; t: 0 | 1 | 2 | 3 | 4; ev?: string; hs?: number; as?: number; ot?: number }
+export interface SchedGame { d: number; h: number; a: number; n: 0 | 1; c: 0 | 1; t: 0 | 1 | 2 | 3 | 4 | 5; ev?: string; hs?: number; as?: number; ot?: number }
 export interface FixedGame { d: number; opp: number; site: 'H' | 'A' | 'N' }
 export interface ScheduleOptions { season: number; seed: number; teams: TeamInfo[]; confs: ConferenceInfo[]; prestige: number[]; user?: number; fixed?: FixedGame[]; mte?: string | null }
 

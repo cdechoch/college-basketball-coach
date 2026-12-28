@@ -64,7 +64,7 @@ export function compileTeam(players: SimPlayer[], tac: Tactics, edge: CoachEdge 
 }
 
 export function resetTeam(t: SimTeam) {
-  t.isOn.fill(0); t.stamina.fill(1); t.sec.fill(0); t.pf.fill(0); t.out.set(t.dnp);
+  t.isOn.fill(0); t.hold = undefined; t.stamina.fill(1); t.sec.fill(0); t.pf.fill(0); t.out.set(t.dnp);
   for (let s = 0; s < 5; s++) { t.on[s] = t.starters[s] = t.baseStarters[s]; t.isOn[t.on[s]] = 1; }
   refreshLineup(t);
 }

@@ -79,10 +79,29 @@ export function buildBracket(f: ReturnType<typeof selectField>, days: number[]):
   return { field, games: list, champ: -1, firstOut: f.firstOut.map((x) => x.id), revealed: false };
 }
 
-/** 32 teams, higher seeds at home until the semifinals. */
+/** 24 teams from 2027 on: the top eight skip the first round, and better seeds host until the final in Detroit. */
 export function buildNit(ids: number[], sel: number): Nit {
-  const seeds = ids.slice(0, 32); const t = buildConfTourney('NIT', seeds, 0); const days = [0, sel + 2, sel + 6, sel + 9, sel + 16, sel + 18]; const names = ['', 'First Round', 'Second Round', 'Quarterfinal', 'Semifinal', 'Final'];
+  const seeds = ids.slice(0, 24); const t = buildConfTourney('NIT', seeds, 0); const days = [0, sel + 2, sel + 6, sel + 9, sel + 15, sel + 21]; const names = ['', 'First Round', 'Second Round', 'Quarterfinal', 'Semifinal', 'Final'];
   t.games.forEach((g) => { g.d = days[g.round]; g.label = names[g.round]; }); return { games: t.games, champ: -1, field: seeds };
+}
+
+export const NIT_SITE = 'Detroit, MI'; export const CROWN_SITE = 'Las Vegas, NV';
+/** The College Basketball Crown: eight teams, one long weekend in Las Vegas, every game on a neutral floor. */
+export function buildCrown(ids: number[], sel: number): Nit {
+  const t = buildConfTourney('CROWN', ids.slice(0, 8), 0); const days = [0, sel + 18, sel + 20, sel + 21]; const names = ['', 'Quarterfinal', 'Semifinal', 'Championship']; t.games.forEach((g) => { g.d = days[g.round]; g.label = names[g.round]; }); return { games: t.games, champ: -1, field: ids.slice(0, 8) };
+}
+export interface PostCandidate { id: number; conf: string; resume: number; wins: number; losses: number }
+/**
+ * Fills the two smaller events from everyone the NCAA left out. The Crown takes two each from the Big 12, Big Ten
+ * and Big East and two at large. The NIT gives the ten best leagues a spot, the ACC and SEC a second, then goes by resume.
+ */
+export function selectPost(c: PostCandidate[], leagues: string[]): { nit: number[]; crown: number[] } {
+  const pool = c.filter((x) => x.wins >= x.losses).sort((a, b) => b.resume - a.resume); const rest = c.filter((x) => x.wins < x.losses).sort((a, b) => b.resume - a.resume); const crown: number[] = []; const used = new Set<number>(); const take = (l: number[], x?: PostCandidate) => { if (x && !used.has(x.id)) { used.add(x.id); l.push(x.id); } };
+  for (const cf of ['B12', 'B1G', 'BE']) for (let k = 0; k < 2; k++) take(crown, pool.find((x) => x.conf === cf && !used.has(x.id)));
+  for (const x of [...pool.filter((p) => ['B12', 'B1G', 'BE', 'ACC', 'SEC'].includes(p.conf)), ...pool]) { if (crown.length >= 8) break; take(crown, x); }
+  const nit: number[] = []; for (const cf of leagues.slice(0, 10)) take(nit, pool.find((x) => x.conf === cf && !used.has(x.id))); for (const cf of ['ACC', 'SEC']) take(nit, pool.find((x) => x.conf === cf && !used.has(x.id)));
+  for (const x of [...pool, ...rest]) { if (nit.length >= 24) break; take(nit, x); } for (const x of rest) { if (crown.length >= 8) break; take(crown, x); }
+  const r = new Map(c.map((x) => [x.id, x.resume])); const by = (a: number, b: number) => r.get(b)! - r.get(a)!; return { nit: nit.sort(by), crown: crown.sort(by) };
 }
 
 /** Plays out whatever is left of a bracket with any score function. */
