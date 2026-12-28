@@ -44,6 +44,6 @@
   },
   "overrides": {
     "sharp": "^0.35.6",
-    "tar": "^8.2.3"
+    "onnxruntime-node": "npm:onnxruntime-common@1.21.0"
   }
 }
