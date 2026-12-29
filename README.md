@@ -11,7 +11,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck, then write dist/
 npm run preview    # serve the production build
-npm test           # 44 tests, about 100 seconds
+npm test           # 57 tests, about two minutes
 ```
 
 ## Put it on GitHub Pages
@@ -78,7 +78,7 @@ src/
     voices.ts                  live server link and in-browser voice
     studio.ts                  halftime, postgame, Selection Sunday, call-in show
   career/
-    injuries.ts transfers.ts realign.ts media.ts arenas.ts lines.ts
+    injuries.ts transfers.ts realign.ts leagues.ts media.ts arenas.ts lines.ts
     newGame.ts                 the three starting points
     advance.ts                 daily clock, postseason, phase changes
     league.ts                  records, NET, RPI, quadrants, poll
@@ -198,7 +198,11 @@ Recruiting classes are generated. Real high school prospects are mostly minors, 
 - **Team stats.** National, then Team stats, ranks all 365 teams in 26 categories. Team, then Rankings, shows where yours stands in the country and in its league. Rebounds and turnovers are the ones credited to players, so real-season numbers run a little under ESPN's team totals.
 - **Injuries.** Nineteen types. The medical grade is mostly the head athletic trainer and partly the assistants. It sets how long players are out, how tight the estimate is and how much a serious injury takes away. Playing hurt lowers ability that night, risks something worse, and can cost speed and durability for good.
 - **Transfers.** Follows the Protect College Sports Act as reported in December 2026: one free transfer, then a year out for each one after it unless the player graduated or his head coach left. The game assumes the Act is signed on January 4, 2027. The Act's exceptions for a dropped sport and for safety cases are not simulated. From 2029-30 a roster may hold two international players.
-- **Realignment.** Leagues trade members each spring. Yours may get an invitation, and you decide.
+- **Realignment.** Leagues trade members each spring, and you can veto any move before it becomes official. Vetoing a move also cancels the replacements behind it, and keeps it off the table for five years. Your own school may get an invitation, and you decide.
+    - A school only moves up. Power leagues take schools with top-level football. The Big East takes basketball schools. Leagues stay close to their map, and a school that moves stays at least five seasons.
+    - The SEC, Big Ten, Big 12 and ACC mostly wait for their television deals (2030, 2031 and 2034) and for the ACC's exit fee to drop by 2030-31.
+    - "Undo earlier moves" on the same page sends schools from older careers back to their real leagues.
+    - The pecking order, wish lists and distances are in `src/career/leagues.ts` and are judgment calls you can edit.
 - **Leaving early.** NBA Draft, overseas, career-ending injury, and a few rare reasons that only apply to players the game created.
 - **NIT and Crown.** Twenty-four teams and eight teams, on the 2027 formats.
 - **NIL.** Budgets, retention prices, poaching triggers, discounts and portal limits follow the tier tables in `src/career/nil.ts`. In-season recruit offers draw on a projection of next year's pool, because this year's points vanish at tipoff.

@@ -11,7 +11,7 @@ import { confTeams, dirty, gameSeed, isEligible, mergeBox, per, poll, rankTeams,
 import { funMail, mail } from './mail';
 import { gameInjuries, healUp, practiceInjuries } from './injuries';
 import { dailyMedia, media, pollMedia, post as tweet, story, teamVars } from './media';
-import { finishRealign, startRealign } from './realign';
+import { announceRealign, finishRealign, startRealign } from './realign';
 import { pcsaOn } from './transfers';
 import { autoPortal, departures, fitOffers, lateSignings, openBudget, resolveRetention, rollover, runTraining } from './offseason';
 import { invalidateTiers } from './nil';
@@ -152,7 +152,7 @@ export function makeSchedule(s: GameState) { s.games = buildSchedule({ season: s
 /** Leaves the current phase (running anything you skipped) and enters the next one. */
 export function nextPhase(s: GameState) {
   const from = s.phase; if (from === 'season') return; const to = NEXT[from];
-  if (from === 'schedule') makeSchedule(s); if (from === 'carousel') fillOpenings(s); if (from === 'training' && !s.off?.trained) runTraining(s); if (from === 'retention' && !s.off?.resolved) resolveRetention(s); if (from === 'portal') autoPortalIfIdle(s); if (from === 'final') { finishRealign(s); rollover(s); }
+  if (from === 'schedule') makeSchedule(s); if (from === 'realign') announceRealign(s); if (from === 'carousel') fillOpenings(s); if (from === 'training' && !s.off?.trained) runTraining(s); if (from === 'retention' && !s.off?.resolved) resolveRetention(s); if (from === 'portal') autoPortalIfIdle(s); if (from === 'final') { finishRealign(s); rollover(s); }
   s.phase = to;
   if (to === 'camps') { s.hours = weeklyHours(s) * 2; s.campDays = 3; s.nil = { ...s.nil, spentRoster: s.nil.spentRoster }; }
   if (to === 'schedule') { const p = s.teams[s.uid].prestige; const ev = MTES.filter((m) => Math.abs(p - [0, 38, 54, 70, 84][m.tier]) < 17); if (ev.length) mail(s, 'Event directors', `${ev.length} tournament ${ev.length > 1 ? 'invitations' : 'invitation'}`, `${ev.map((m) => `${m.name} (${m.where})`).join(', ')}. Three neutral-site games over Thanksgiving week. You can accept one while you build the schedule.`, 'league', '/schedule'); }

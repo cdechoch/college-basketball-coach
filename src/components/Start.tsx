@@ -52,7 +52,7 @@ export default function Start() {
         <Check on={rules.dealbreaker} set={(v) => setRules({ ...rules, dealbreaker: v })} title="Playing-time dealbreaker" text="Four and five-star players, or anyone rated 75 or better, leave if they average under 12 minutes." />
         <Check on={rules.injuries !== false} set={(v) => setRules({ ...rules, injuries: v })} title="Injuries" text="Players get hurt, heal on the staff's timetable, and can play through some of it at a cost." />
         <Check on={rules.pcsa !== false} set={(v) => setRules({ ...rules, pcsa: v })} title="One free transfer" text="Protect College Sports Act rules. A second transfer sits out a year unless he graduated or his coach left." />
-        <Check on={rules.realign !== false} set={(v) => setRules({ ...rules, realign: v })} title="Conference realignment" text="Leagues add and lose members each spring. Your school can get an invitation." />
+        <Check on={rules.realign !== false} set={(v) => setRules({ ...rules, realign: v })} title="Conference realignment" text="Leagues add and lose members each spring. Your school can get an invitation, and you can veto any move." />
         <Check on={rules.fiveYear} set={(v) => setRules({ ...rules, fiveYear: v })} title="Five years to play five" text="The NCAA's June 2026 model: a fifth season for everyone and no redshirts. Off keeps four seasons plus a redshirt year." />
       </div></section></div>}
     {step === 'coach' && <div className="grid gap-8 md:grid-cols-[1fr_1.4fr]">

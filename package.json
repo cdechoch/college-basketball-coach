@@ -1,7 +1,7 @@
 {
   "name": "college-basketball-coach",
   "private": true,
-  "version": "2.1.0",
+  "version": "2.2.0",
   "type": "module",
   "description": "College Basketball Coach: Legacy Simulator. A multi-decade Division I coaching career that runs entirely in the browser.",
   "scripts": {
