@@ -38,7 +38,7 @@ export type GameRow = number[];
 
 export interface TeamsFile { season: number; /** Last day with real results. */ asOf: string; source: string; conferences: ConferenceInfo[]; teams: TeamInfo[] }
 export interface RostersFile { season: number; source: string; rosters: RosterRow[][] }
-export interface SeasonFile { season: number; source: string; asOf: string; others: string[]; games: GameRow[] }
+export interface SeasonFile { season: number; source: string; asOf: string; others: string[]; games: GameRow[]; /** Per team: 15 season totals, then 15 for its opponents. */ stats?: (number[] | null)[] }
 
 /** Optional real recruits. Drop rows into src/data/recruits.json or import them in the app. */
 export interface RecruitRow {
