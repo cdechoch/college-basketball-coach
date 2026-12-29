@@ -43,7 +43,7 @@ export interface BoxLine { p: Player; s: number[] }
 const boxCache = new Map<string, [BoxLine[], BoxLine[]]>();
 export function rememberBox(s: GameState, g: Game, box: Int32Array = BOX) {
   const take = (side: 0 | 1, id: number) => s.teams[id].roster.slice(0, 15).map((p, i) => ({ p, s: Array.from(box.subarray((side * 15 + i) * STAT_N, (side * 15 + i + 1) * STAT_N)) })).filter((x) => x.s[0]);
-  boxCache.set(`${s.id}:${s.season}:${g.d}:${g.h}:${g.a}`, [take(0, g.h), take(1, g.a)]); if (boxCache.size > 60) boxCache.delete(boxCache.keys().next().value!);
+  boxCache.set(`${s.id}:${s.season}:${g.d}:${g.h}:${g.a}`, [take(0, g.h), take(1, g.a)]); if (boxCache.size > 700) boxCache.delete(boxCache.keys().next().value!);
 }
 export const recallBox = (s: GameState, g: Game) => boxCache.get(`${s.id}:${s.season}:${g.d}:${g.h}:${g.a}`);
 

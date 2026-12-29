@@ -39,7 +39,10 @@ export interface TeamState {
   srs: number; sos: number; rpi: number; net: number; resume: number; quad: [number, number][];
   /** [season, wins, losses, conf wins, conf losses, seed, finish] */
   hist: [number, number, number, number, number, number, string][];
+  bx?: TeamBox;
 }
+/** Season totals for a team and its opponents. `n` counts the games with a full opponent line. */
+export interface TeamBox { o: number[]; d: number[]; n: number }
 /** t: 0 regular, 1 conference tournament, 2 NCAA, 3 NIT, 4 multi-team event, 5 College Basketball Crown */
 export type GameType = 0 | 1 | 2 | 3 | 4 | 5;
 export interface Game { d: number; h: number; a: number; n: 0 | 1; c: 0 | 1; t: GameType; hs?: number; as?: number; ot?: number; ev?: string; real?: 1; /** Tournament game this entry settles, and its conference for league tournaments. */ tg?: number; cf?: string }

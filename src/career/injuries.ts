@@ -72,11 +72,13 @@ export function windowText(s: GameState, p: Player): string {
   const [x, u] = f(lo), [y, w] = f(hi); return u === w ? (x === y ? `about ${x} ${u}${x > 1 ? 's' : ''}` : `${x} to ${y} ${w}s`) : `${x} ${u}${x > 1 ? 's' : ''} to ${y} ${w}${y > 1 ? 's' : ''}`;
 }
 
+/** Share of the worst injuries that end a career: about one a decade across all of Division I. */
+export const CAREER_ODDS = 0.0025;
 /** Puts a player on the injury list. The staff's window is wider when the staff is weaker. */
 export function injure(s: GameState, tid: number, p: Player, k: number, rng: Rng, how: string): Injury {
   const T = INJURIES[k]; const med = medicalRating(s, tid); const c = careFactor(med); const real = Math.max(2, Math.round((T.days[0] + (T.days[1] - T.days[0]) * rng.next()) * c)); const fog = 0.1 + (100 - med) * 0.0035;
   const now = careerDay(s); p.inj = { k, on: now, until: now + real, est: [Math.max(1, Math.round(real * (1 - fog * rng.range(0.5, 1)))), Math.round(real * (1 + fog * rng.range(0.5, 1))) + 1], plan: 'rest', games: 0 };
-  if (T.severe && rng.chance(0.055)) p.inj.career = 1;
+  if (T.severe && rng.chance(CAREER_ODDS)) p.inj.career = 1;
   const mine = tid === s.uid; if (!mine || s.medAuto) p.inj.plan = staffPlan(s, p);
   if (mine) {
     const w = windowText(s, p); const opt = p.inj.career ? 'The doctors have told him not to play again. He will stay on scholarship and leave the roster in the spring.' : T.games && real > 3 ? `He can play through it for up to ${T.games} ${T.games === 1 ? 'game' : 'games'}, at ${Math.round(T.form * 100)}% and with some risk. It is your call on the Medical page.` : T.games ? `He could play through it if you need him.` : 'He cannot play until he is cleared.';
