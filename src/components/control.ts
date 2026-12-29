@@ -1,7 +1,7 @@
 /** Screen routing, theme choice, toasts and the long-running "advance" job. */
 import { useSyncExternalStore } from 'react';
 import { commit, getGame } from '../career/store';
-import { playDay, userGame } from '../career/advance';
+import { isPost, playDay, postToday, simOne, userGame } from '../career/advance';
 import { selectionDay } from '../career/calendar';
 import type { Game } from '../career/types';
 
@@ -30,5 +30,12 @@ export const advance = {
   day: () => run('Playing the day', once(), true), toGame: () => run('Moving to your next game', () => false, false),
   week: () => { const s = getGame()!; const d = s.day + 7; return run('Playing the week', () => s.day >= d, true); },
   toSelection: () => { const s = getGame()!; const d = selectionDay(s.season); return run('Playing to Selection Sunday', () => s.day > d, true); }, toEnd: () => run('Playing out the season', () => false, true), mine: () => run('game', once(), true),
+  /** Finishes today and stops on the next day with tournament games, or at your own game. */
+  nextPost: async () => { const s = getGame()!; if (userGame(s)) { toast('Your game is today. Play it or sim it first.'); return; } const d = s.day; return run('Playing the day', () => s.day > d && s.games.some((g) => g.d === s.day && isPost(g)), false); },
+  /** Sims one game on today's card and leaves the others for you. */
+  one: async (g: Game) => { const s = getGame(); if (!s || ui.busy) return; if (g.h === s.uid || g.a === s.uid) { await advance.mine(); return; } simOne(s, g); commit(); },
 };
+/** Runs a tournament round, but never plays your own game for you. */
+export async function runRound(label: string, until: () => boolean) { const s = getGame()!; const had = userGame(s); await run(label, until, false); const g = userGame(s); if (g) toast(had ? 'Your game is today. Play it or sim it first.' : 'Stopped at your game.'); }
+export { postToday };
 function once() { let n = 0; return () => n++ > 0; }

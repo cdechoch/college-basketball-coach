@@ -12,6 +12,7 @@ import { signingNote } from '../career/recruiting';
 import type { GameState, Mail } from '../career/types';
 import { Button, Empty, Mark, Panel, Stat, TeamName, Ticks, cx, ord } from './ui';
 import { go, setUi, useUi } from './control';
+import { TodaySlate } from './Slate';
 
 /** The painted floor across the top: next opponent on maple, lane in school color. */
 function Strip({ s }: { s: GameState }) {
@@ -27,6 +28,7 @@ export default function Office() {
     <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-panel border border-line rounded-xl p-4"><Stat label="Record" value={`${t.w}-${t.l}`} note={t.streak ? `${t.streak > 0 ? 'Won' : 'Lost'} ${Math.abs(t.streak)} straight` : 'No games yet'} /><Stat label={CONF.get(TEAMS[s.uid].conf)!.name} value={ord(place + 1)} note={`${t.cw}-${t.cl} of ${table.length} teams`} /><Stat label="NET" value={t.net || '-'} note={`Strength of schedule ${ord(rankBy(s, s.uid))}`} /><Stat label="Rotation overall" value={teamStrength(t).toFixed(1)} note={`Prestige ${Math.round(t.prestige)}`} /></div>
     <div className="grid lg:grid-cols-[1.55fr_1fr] gap-4 items-start">
       <div className="grid gap-4 min-w-0">
+        <TodaySlate s={s} max={4} link />
         <Panel title="Inbox" flush right={s.mail.some((m) => !m.read) && <Button kind="quiet" size="sm" onClick={() => { s.mail.forEach((m) => (m.read = true)); commit(); }}>Mark all read</Button>}>{mail.length ? <ul className="divide-y divide-line">{mail.map((m) => <li key={m.id}><button onClick={() => read(m)} aria-expanded={open === m.id} className="w-full text-left px-4 py-3 hover:bg-raise grid grid-cols-[8px_1fr_auto] gap-x-3 items-baseline"><i className={cx('size-2 rounded-full self-center', m.read ? '' : 'bg-accent')} /><span className={cx('truncate', !m.read && 'font-medium')}>{m.subj}</span><span className="text-mute text-[13px] num">{fmt(m.season, m.day)}</span><span /><span className="text-ink2 text-[13px]">{m.from}</span></button>{open === m.id && <div className="pl-9 pr-4 pb-4 text-ink2 max-w-prose"><p>{m.body}</p>{m.link && <Button size="sm" className="mt-3" onClick={() => { const [r, t] = m.link!.slice(1).split('/'); go(r as 'recruiting', t); }}>Open {m.link.split('/').at(-1)}</Button>}</div>}</li>)}</ul> : <Empty>Nothing yet.</Empty>}</Panel>
         <div className={cx('grid gap-4 items-start', lead.length > 0 && 'min-[1400px]:grid-cols-2')}>
           <Panel title="Recent games" flush>{played.length ? <table className="tbl"><tbody>{played.map((g, i) => { const home = g.h === s.uid; const o = home ? g.a : g.h; const us = home ? g.hs! : g.as!, th = home ? g.as! : g.hs!; return <tr key={i} className="click" onClick={() => setUi({ box: g })}><td className="text-mute num">{fmt(s.season, g.d)}</td><td><span className="text-mute">{g.n ? 'vs' : home ? 'vs' : 'at'} </span><TeamName s={s} id={o} /></td><td className={cx('r font-medium', us > th ? 'text-good' : 'text-bad')}>{us > th ? 'W' : 'L'} {us}-{th}</td></tr>; })}</tbody></table> : <Empty>No games played.</Empty>}</Panel>
