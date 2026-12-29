@@ -12,6 +12,7 @@ import { media } from './media';
 import { autoPortal } from './offseason';
 import { upgrade } from './save';
 import { applyMembership } from './realign';
+import { fillBoxes, freshBox, seedBoxes } from './teamStats';
 import { nationalSignings, setRealRecruits, weeklyHours } from './recruiting';
 import { recruitAsk } from './nil';
 import { recruit } from './recruiting';
@@ -36,7 +37,7 @@ export async function createGame(o: NewGameOptions, progress?: (msg: string, pct
   if (o.start === 'tipoff') {
     autoDepth(teams[o.tid].roster); s.phase = 'preseason'; s.hours = weeklyHours(s) * 2; rankTeams(s); poll(s); setGoals(s); welcome(s); await say('Ready', 1); return s;
   }
-  await say(`Booking real results through ${file.asOf}`, 0.2); for (const g of s.games) if (g.hs != null) record(s, g); const h = s.coach; s.day = asOf + 1;
+  await say(`Booking real results through ${file.asOf}`, 0.2); for (const g of s.games) if (g.hs != null) record(s, g); if (file.stats) seedBoxes(teams, file.stats); else { for (const t of teams) delete t.bx; fillBoxes(s); } for (const t of teams) t.bx ??= freshBox(); const h = s.coach; s.day = asOf + 1;
   // Early signing already happened for everyone, including the staff you inherit.
   s.day = Math.max(s.day, 0); if (s.day > earlySigning(season)[1]) { nationalSignings(s, 0.92, true); for (const [rid, t] of Object.entries(s.signed)) if (t === o.tid) s.commits.push({ id: +rid, cost: recruitAsk(s, recruit(s, +rid)), season }); }
   rankTeams(s); poll(s); s.hours = weeklyHours(s); s.week = weekOf(s.day);

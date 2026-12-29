@@ -11,7 +11,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck, then write dist/
 npm run preview    # serve the production build
-npm test           # 32 tests, about 75 seconds
+npm test           # 44 tests, about 100 seconds
 ```
 
 ## Put it on GitHub Pages
@@ -50,7 +50,7 @@ src/
   data/
     teams365.json              schools, conferences, colors, prestige, eligibility dates
     rosters.json               13 real players per team with ratings and stats
-    season.json                2026-27 schedule and results to date
+    season.json                2026-27 schedule, results and team totals to date
     recruits.json              empty by default, for named prospects
     rating-model.json          19 ratings, position weights, baselines
     loader.ts                  loads, validates and imports data
@@ -82,6 +82,7 @@ src/
     newGame.ts                 the three starting points
     advance.ts                 daily clock, postseason, phase changes
     league.ts                  records, NET, RPI, quadrants, poll
+    teamStats.ts               season totals for and against, national ranks
     recruiting.ts  nil.ts  offseason.ts  coach.ts  roster.ts  tactics.ts
     calendar.ts  mail.ts  save.ts  store.ts  types.ts
   components/                  one file per screen, plus shared pieces in ui.tsx
@@ -191,6 +192,10 @@ Recruiting classes are generated. Real high school prospects are mostly minors, 
 
 ## Rules worth knowing
 
+- **Postseason.** Every conference tournament, NCAA Tournament, NIT and Crown game can be simmed or watched in 3D on its day, from the Bracket page, the Office or National, then Scores. A game you play early is held until the day ends, then its winner moves on. "Sim the rest of today" and "Sim Round of 32" stop at your own game.
+- **The draft.** Anyone rated 90 or better with eligibility left always declares. A player who reaches 90 in summer training plays the next season first. Turning off "Early NBA Draft entry" turns this off too.
+- **Career-ending injuries.** About one a decade across Division I (`CAREER_ODDS` in `src/career/injuries.ts`).
+- **Team stats.** National, then Team stats, ranks all 365 teams in 26 categories. Team, then Rankings, shows where yours stands in the country and in its league. Rebounds and turnovers are the ones credited to players, so real-season numbers run a little under ESPN's team totals.
 - **Injuries.** Nineteen types. The medical grade is mostly the head athletic trainer and partly the assistants. It sets how long players are out, how tight the estimate is and how much a serious injury takes away. Playing hurt lowers ability that night, risks something worse, and can cost speed and durability for good.
 - **Transfers.** Follows the Protect College Sports Act as reported in December 2026: one free transfer, then a year out for each one after it unless the player graduated or his head coach left. The game assumes the Act is signed on January 4, 2027. The Act's exceptions for a dropped sport and for safety cases are not simulated. From 2029-30 a roster may hold two international players.
 - **Realignment.** Leagues trade members each spring. Yours may get an invitation, and you decide.

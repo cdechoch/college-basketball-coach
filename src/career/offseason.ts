@@ -1,4 +1,5 @@
 /** The spring: departures, training, retention, the portal, and turning the page to a new season. */
+import { freshBox } from './teamStats';
 import { TEAMS } from '../data/loader';
 import { makePlayer, rollPot, type Recruit } from '../data/generator';
 import { POSITIONS, STAT, STAT_N } from '../data/types';
@@ -25,7 +26,9 @@ const FLAVOR_NBA = (p: Player) => `${p.name} (${p.ovr}) enters the NBA Draft`;
 export const WHY_TEXT: Record<LeaveWhy, string> = { graduated: 'Out of eligibility', draft: 'NBA Draft', minutes: 'Wanted minutes', portal: 'Transfer portal', injury: 'Career-ending injury', overseas: 'Signed overseas', sport: 'Switched sports', personal: 'Stepped away from basketball', service: 'Military service', mission: 'Two-year mission', coaching: 'Joined a coaching staff', academics: 'Academically ineligible', degree: 'Graduated and moved on' };
 const WHY_STORY: Partial<Record<LeaveWhy, string[]>> = { overseas: ['He signed a professional contract overseas'], sport: ['He is walking onto the football team as a tight end', 'He is giving up basketball for track and field', 'He is joining the volleyball program', 'He will pitch for the baseball team next spring', 'He is taking up rowing full time'], personal: ['He is stepping away from the game to be closer to home'], service: ['He is leaving school for active-duty military service'], mission: ['He is leaving on a two-year mission'], coaching: ['He is putting the ball down and picking up a clipboard as a graduate assistant'], academics: ['He is academically ineligible and will not return'], degree: ['He has his degree and a job offer, and he is taking it'] };
 /** Odds that a player declares early, by how good he is, how old he is and how he played. */
-export function draftOdds(p: Player, ppg: number): number { const yr = p.yr; const v = p.ovr + (p.pot - 2) * 1.6 + Math.min(4, Math.max(-3, (ppg - 13) * 0.35)) - (yr === 1 ? 0.5 : 0); return v >= 88 ? 0.92 : v >= 85.5 ? 0.7 : v >= 83.5 ? 0.38 : v >= 82 ? 0.14 : 0; }
+/** At this overall a player with eligibility left always enters the draft. */
+export const DRAFT_LOCK = 90;
+export function draftOdds(p: Player, ppg: number): number { if (p.ovr >= DRAFT_LOCK) return 1; const yr = p.yr; const v = p.ovr + (p.pot - 2) * 1.6 + Math.min(4, Math.max(-3, (ppg - 13) * 0.35)) - (yr === 1 ? 0.5 : 0); return v >= 88 ? 0.92 : v >= 85.5 ? 0.7 : v >= 83.5 ? 0.38 : v >= 82 ? 0.14 : 0; }
 /** Everything that is not the draft, the portal or graduation. Rates are per player per year. */
 function oddExit(s: GameState, p: Player, ppg: number, rng: Rng): LeaveWhy | null {
   if (p.inj?.career) return 'injury'; const u = rng.next(); if (p.yr >= 3 && p.ovr >= 74 && ppg >= 13 && u < 0.022) return 'overseas'; if (p.yr >= 4 && p.ovr < 70 && u < 0.07) return 'degree'; if (isReal(s, p)) return null;
@@ -42,7 +45,7 @@ export function departures(s: GameState) {
       const out = (why: OffState['leaving'][number]['why']) => { if (mine) off.leaving.push({ pid: p.id, name: p.name, ovr: p.ovr, why }); };
       const ppg = per(p, STAT.PTS); const tell = (why: LeaveWhy) => { if (p.ovr >= 80 || mine || why === 'sport' || why === 'injury') off.national!.push({ name: p.name, tid, ovr: p.ovr, yr: p.yr, why }); };
       if (p.yr >= max && p.rs !== 1) { out('graduated'); continue; }
-      const odd = oddExit(s, p, ppg, rng); if (odd) { out(odd); tell(odd); if (odd !== 'injury' && (mine || p.ovr >= 80 || odd === 'sport')) story(s, 'leaving', { player: p.name, team: TEAMS[tid].name, why: rng.pick(WHY_STORY[odd] ?? ['He is moving on']) }, [tid], 'league', mine); continue; }
+      const lock = s.rules.earlyDraft && p.ovr >= DRAFT_LOCK && !p.inj?.career; const odd = lock ? null : oddExit(s, p, ppg, rng); if (odd) { out(odd); tell(odd); if (odd !== 'injury' && (mine || p.ovr >= 80 || odd === 'sport')) story(s, 'leaving', { player: p.name, team: TEAMS[tid].name, why: rng.pick(WHY_STORY[odd] ?? ['He is moving on']) }, [tid], 'league', mine); continue; }
       if (s.rules.earlyDraft) { const o = draftOdds(p, ppg); const u = rng.next(); if (u < o) { out('draft'); tell('draft'); off.news.push(FLAVOR_NBA(p)); if (mine || p.ovr >= 87) { story(s, 'draft', { player: p.name, team: TEAMS[tid].name, pos: p.pos, n: ppg.toFixed(1) }, [tid], 'draft', mine); if (mine) playerPost(s, 'player.draft', tid, p); } continue; } if (o >= 0.35 && (mine || p.ovr >= 86)) story(s, 'back', { player: p.name, team: TEAMS[tid].name }, [tid], 'draft', mine); }
       const promised = p.stars >= 4 || p.ovr >= 75; if (s.rules.dealbreaker && promised && p.rs !== 1 && p.sit == null && !p.inj && gp >= 8 && mpg(p) < 12 && (ruling(s, p, tid).free || rng.chance(0.35))) { out('minutes'); toPortal(s, p, tid, rng); continue; }
       keep.push(p);
@@ -139,7 +142,7 @@ export function rollover(s: GameState) {
     const mean = t.roster.length ? teamStrength(t) : 40 + t.prestige * 0.3;
     while (t.roster.length < 13) { const counts = POSITIONS.map((p) => t.roster.filter((x) => x.pos === p).length); const pos = POSITIONS[counts.indexOf(Math.min(...counts))]; const m = makePlayer(rng, pos, clamp(Math.min(mean - 9, 44 + t.prestige * 0.22) + rng.norm() * 2, 42, 66)); t.roster.push({ id: s.nextId++, name: m.name, pos, num: -1, ht: m.ht, wt: m.wt, yr: rng.int(1, 2), rs: 0, home: m.home, r: m.r, ovr: ovrOf(m.r, pos), pot: rollPot(rng), stars: 1, joined: s.season + 1, via: 'WALK', floor: 0, st: new Array(STAT_N).fill(0), hist: [], drill: 0 }); }
     const used = new Set(t.roster.filter((p) => p.num >= 0).map((p) => p.num)); for (const p of t.roster) { p.st = new Array(STAT_N).fill(0); p.drill = 0; if (p.sit != null && p.sit <= s.season) delete p.sit; if (p.num < 0) { let n = 0; do n = rng.int(0, 55); while (used.has(n) || n % 10 > 5); p.num = n; used.add(n); } if (tid !== s.uid) { delete p.spot; delete p.min; } }
-    Object.assign(t, { w: 0, l: 0, cw: 0, cl: 0, streak: 0, quad: [[0, 0], [0, 0], [0, 0], [0, 0]] });
+    Object.assign(t, { w: 0, l: 0, cw: 0, cl: 0, streak: 0, quad: [[0, 0], [0, 0], [0, 0], [0, 0]], bx: freshBox() });
   });
   autoDepth(s.teams[s.uid].roster); s.season++; s.day = 0; s.week = 0; s.games = []; s.confT = []; s.ncaa = null; s.nit = null; s.off = null; s.jobs = []; s.nonconf = []; s.mte = null; s.campDays = 3; s.ap = []; s.apPrev = []; s.awards = null; s.shows = [];
   for (const id of Object.keys(s.signed)) if (Math.floor(+id / 10000) < s.season) delete s.signed[+id]; for (const [id, b] of Object.entries(s.board)) { if (Math.floor(+id / 10000) < s.season) delete s.board[+id]; else { b.touched = 0; b.called = -99; b.interest = clamp(b.interest + 3, 0, 95); } }

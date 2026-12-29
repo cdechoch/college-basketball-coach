@@ -98,11 +98,24 @@ function boxTotals(rows, teamOf) {
   return m;
 }
 
+/** Season totals for every team and its opponents, from games where both sides have a box score. */
+function teamTotals(rows, sched, ix) {
+  const F = ['points', 'field_goals_made', 'field_goals_attempted', 'three_point_field_goals_made', 'three_point_field_goals_attempted', 'free_throws_made', 'free_throws_attempted', 'offensive_rebounds', 'defensive_rebounds', 'assists', 'steals', 'blocks', 'turnovers', 'fouls'];
+  const games = new Map(); for (const r of rows) { const id = num(r.game_id); if (!games.has(id)) games.set(id, new Map()); const g = games.get(id), t = num(r.team_id); if (!g.has(t)) g.set(t, [1, ...F.map(() => 0)]); F.forEach((f, i) => { g.get(t)[i + 1] += num(r[f]); }); }
+  const out = Array.from({ length: ix.size }, () => null);
+  for (const g of sched) {
+    if (!g.status_type_completed || num(g.season_type) === 3) continue; const b = games.get(num(g.game_id)); const h = b?.get(num(g.home_id)), a = b?.get(num(g.away_id)); if (!h || !a || !h[3] || !a[3]) continue;
+    h[1] = num(g.home_score); a[1] = num(g.away_score);
+    for (const [id, own, opp] of [[g.home_id, h, a], [g.away_id, a, h]]) { const i = ix.get(num(id)); if (i == null) continue; const t = (out[i] ??= new Array(30).fill(0)); own.forEach((v, k) => { t[k] += v; }); opp.forEach((v, k) => { t[15 + k] += v; }); }
+  }
+  return out;
+}
+
 console.log(`Season ${SEASON - 1}-${String(SEASON).slice(2)}: loading feed`);
 const cross = await load('crosswalk', `mbb_team_crosswalk_${SEASON}`);
 const rosterRows = await load('rosters', `rosters_${SEASON}`);
 const sched = await load('schedules', `mbb_schedule_${SEASON}`);
-const box = boxTotals(await load('player_box', `player_box_${SEASON}`));
+const boxRows = await load('player_box', `player_box_${SEASON}`); const box = boxTotals(boxRows);
 const lastTeam = new Map(); const boxPrev = boxTotals(await load('player_box', `player_box_${SEASON - 1}`), lastTeam);
 
 // Saved careers point at teams by position, so a school keeps its slot for good. New programs take the slot of whoever left.
@@ -225,5 +238,5 @@ const lines = (a) => `[\n${a.map((x) => JSON.stringify(x)).join(',\n')}\n]`;
 const credit = 'ESPN data via sportsdataverse/hoopR-mbb-data, CC BY 4.0. Ratings are derived by scripts/update-data.mjs.';
 writeFileSync(join(dataDir, 'teams365.json'), `{"season":${SEASON},"asOf":"${iso(asOf)}","source":${JSON.stringify(credit)},"conferences":${lines(conferences)},"teams":${lines(teams)}}\n`);
 writeFileSync(join(dataDir, 'rosters.json'), `{"season":${SEASON},"source":${JSON.stringify(credit)},"rosters":${lines(rosters)}}\n`);
-writeFileSync(join(dataDir, 'season.json'), `{"season":${SEASON},"source":${JSON.stringify(credit)},"asOf":"${iso(asOf)}","others":${JSON.stringify(others)},"games":${lines(games)}}\n`);
+writeFileSync(join(dataDir, 'season.json'), `{"season":${SEASON},"source":${JSON.stringify(credit)},"asOf":"${iso(asOf)}","others":${JSON.stringify(others)},"games":${lines(games)},"stats":${lines(teamTotals(boxRows, sched, ix))}}\n`);
 console.log(`${teams.length} teams, ${rosters.flat().length} players, ${games.length} games (${games.filter((g) => g.length > 4).length} played), results through ${iso(asOf)}`);

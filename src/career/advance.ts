@@ -1,13 +1,13 @@
 /** The clock: daily games, postseason bookkeeping and phase changes. */
 import { CONF, CONFS, TEAMS } from '../data/loader';
 import { STAT } from '../data/types';
-import { BOX } from '../sim/HeadlessGame';
+import { BOX, playGame } from '../sim/HeadlessGame';
 import { MTES, buildSchedule, nextEventGames, type SchedGame } from '../sim/SeasonEngine';
 import { ROUNDS, buildBracket, buildConfTourney, buildCrown, buildNit, finalFourSite, selectField, selectPost, settle } from '../sim/TournamentEngine';
 import { Rng, clamp, hashSeed } from '../lib/rng';
 import { ncaaDays, selectionDay, titleDay, weekday, weekOf, dayOf, label } from './calendar';
 import { buildCarousel, fillOpenings, gradeGoals, hirePool, setGoals } from './coach';
-import { confTeams, dirty, gameSeed, isEligible, mergeBox, per, poll, rankTeams, reb, record, rememberBox, simGame, standings, teamGames } from './league';
+import { confTeams, dirty, gameSeed, isEligible, mergeBox, per, poll, rankTeams, reb, record, rememberBox, simGame, simTeam, standings, teamGames } from './league';
 import { funMail, mail } from './mail';
 import { gameInjuries, healUp, practiceInjuries } from './injuries';
 import { dailyMedia, media, pollMedia, post as tweet, story, teamVars } from './media';
@@ -16,6 +16,7 @@ import { pcsaOn } from './transfers';
 import { autoPortal, departures, fitOffers, lateSignings, openBudget, resolveRetention, rollover, runTraining } from './offseason';
 import { invalidateTiers } from './nil';
 import { recruit, recruitingWeek, weeklyHours } from './recruiting';
+import { bookTeams } from './teamStats';
 import { ATTR_KEYS, type Game, type GameState, type Phase, type TourneyGame } from './types';
 import { ovrOf, A } from '../sim/ratings';
 
@@ -31,6 +32,30 @@ const watched = new WeakMap<Game, LiveResult>();
 export const holdLive = (g: Game, r: LiveResult) => { watched.set(g, r); };
 export const heldLive = (g: Game) => watched.get(g);
 
+// ------------------------------------------------- playing tournament games
+/** Conference tournaments, the NCAA Tournament, the NIT and the Crown. Early-season events are not on this list. */
+export const isPost = (g: { t: number }) => g.t === 1 || g.t === 2 || g.t === 3 || g.t === 5;
+/** Tournament games on today's card, yours first, then the ones with the most at stake. */
+export function postToday(s: GameState): Game[] {
+  if (s.phase !== 'season') return []; const tier = (g: Game) => (g.t === 2 ? 40 : g.t === 1 ? CONF.get(g.cf!)!.tier * 8 : g.t === 5 ? 14 : 10); const round = (g: Game) => (/final|championship|elite|four/i.test(g.ev ?? '') ? 6 : 0); const pull = (g: Game) => tier(g) + round(g) + (s.teams[g.h].prestige + s.teams[g.a].prestige) / 20 + (g.cf === TEAMS[s.uid].conf ? 60 : 0) + (g.h === s.uid || g.a === s.uid ? 1000 : 0);
+  return s.games.filter((g) => g.d === s.day && isPost(g)).sort((a, b) => pull(b) - pull(a));
+}
+/** The schedule entry behind a bracket line, once both teams are known. */
+export const bracketEntry = (s: GameState, tg: TourneyGame, t: 1 | 2 | 3 | 5, cf?: string): Game | undefined => (tg.a < 0 || tg.b < 0 ? undefined : s.games.find((g) => g.t === t && g.tg === tg.id && g.cf === cf));
+/** Can this game be watched or simmed on its own right now? */
+export const playable = (s: GameState, g: Game) => s.phase === 'season' && g.d === s.day && g.hs == null && !watched.has(g) && g.h < 1000 && g.a < 1000;
+/** Sims one game without touching the rest of the day. It gives the same result the day would have. */
+export function simOne(s: GameState, g: Game): LiveResult { const r = playGame(simTeam(s, g.h), simTeam(s, g.a), gameSeed(s, g), !!g.n); const out = { hs: r.hs, as: r.as, ot: r.ot, box: BOX.slice() }; holdLive(g, out); return out; }
+/** A bracket spot your team already holds, even when the opponent is not known. */
+export const mySpot = (s: GameState): (TourneyGame & { t: 1 | 2 | 3 | 5 }) | undefined => {
+  const all = [...s.confT.flatMap((c) => c.games.map((g) => ({ ...g, t: 1 as const }))), ...(s.ncaa?.games ?? []).map((g) => ({ ...g, t: 2 as const })), ...(s.nit?.games ?? []).map((g) => ({ ...g, t: 3 as const })), ...(s.crown?.games ?? []).map((g) => ({ ...g, t: 5 as const }))];
+  return all.filter((x) => x.hs == null && x.d >= s.day && (x.a === s.uid || x.b === s.uid)).sort((a, b) => a.d - b.d)[0];
+};
+/** The regular season is done and your league's bracket is about to be drawn with you in it. */
+export function awaitingSeed(s: GameState): boolean { const c = TEAMS[s.uid].conf; if (s.phase !== 'season' || s.day >= selectionDay(s.season) || nextUserGame(s) || s.confT.some((t) => t.conf === c)) return false; return c !== 'IVY' || standings(s, c).indexOf(s.uid) < 4; }
+/** True while any tournament still has games to play. */
+export const postLeft = (s: GameState) => s.phase === 'season' && (s.confT.some((c) => !c.done) || [s.ncaa, s.nit, s.crown].some((b) => b && b.champ < 0));
+
 /** January 4, 2027, when the Act was expected to be signed. */
 const PCSA_DAY = 64;
 /** Plays one calendar day, using any result you already watched. */
@@ -41,14 +66,15 @@ export function playDay(s: GameState): Game[] {
     if (live) { g.hs = live.hs; g.as = live.as; if (live.ot) g.ot = live.ot; mergeBox(s.teams[g.h].roster, 0, live.box); mergeBox(s.teams[g.a].roster, 1, live.box); record(s, g); rememberBox(s, g, live.box); watched.delete(g); }
     else { simGame(s, g); if (mine) rememberBox(s, g, BOX); }
     const box = live?.box ?? BOX; if (mine) mineBox = box.slice(); if (gameInjuries(s, g, box)) { dirty(g.h); dirty(g.a); }
-    if (mine) afterUserGame(s, g);
+    bookTeams(s, g, box); if (isPost(g) && !mine) rememberBox(s, g, box); if (mine) afterUserGame(s, g);
   }
   for (const n of nextEventGames(today as SchedGame[], s.day)) s.games.push(n as Game);
   for (const g of today) if (g.tg != null) advanceTourney(s, g);
   dailyMedia(s, today, () => mineBox); if (s.season === 2027 && s.day === PCSA_DAY && pcsaOn(s)) { story(s, 'pcsa', {}, [], 'rules', true); mail(s, 'Compliance', 'New transfer rules', 'The Protect College Sports Act is now law. Every player gets one free transfer from here on, and the slate is clean for anyone who moved before this season. A second transfer means a year on the bench unless he has his degree or his head coach has left. You also cannot take away a scholarship for performance or injury.', 'league'); }
   confTourneys(s); if (s.day === selectionDay(s.season)) selectionSunday(s);
   if (s.day >= titleDay(s.season)) { s.day++; endSeason(s); return today; }
-  s.day++; if (weekday(s.season, s.day) === 1) monday(s); return today;
+  // Players due back are cleared before the new day opens, so a game played on its own uses the same lineups.
+  s.day++; if (weekday(s.season, s.day) === 1) monday(s); healUp(s, dirty); return today;
 }
 function monday(s: GameState) {
   if (!s.ncaa) { rankTeams(s); poll(s); pollMedia(s); } recruitingWeek(s); practice(s); practiceInjuries(s, dirty); funMail(s);
@@ -72,7 +98,7 @@ function confTourneys(s: GameState) {
   for (const c of CONFS) {
     if (s.confT.some((t) => t.conf === c.id)) continue; const last = s.games.reduce((m, g) => (g.c && g.t === 0 && TEAMS[g.h]?.conf === c.id && g.d > m ? g.d : m), 0); if (s.day < last) continue;
     const ids = standings(s, c.id); const field = c.id === 'IVY' ? ids.slice(0, 4) : ids; const rounds = roundsFor(field.length); const latest = ss - rounds + 1 - (c.tier >= 2 ? 0 : 1); const start = Math.min(latest, Math.max(last + 2, c.tier >= 2 ? latest : ss - 11)); if (s.day < start - 1) continue;
-    const t = buildConfTourney(c.id, field, Math.max(start, s.day + 1)); s.confT.push(t); for (const g of t.games) post(s, g, 1, c.id); if (field.includes(s.uid)) mail(s, `${c.name} office`, 'Tournament seeding', `${TEAMS[s.uid].name} is the No. ${field.indexOf(s.uid) + 1} seed. The bracket is on the National page.`, 'league', '/national');
+    const t = buildConfTourney(c.id, field, Math.max(start, s.day + 1)); s.confT.push(t); for (const g of t.games) post(s, g, 1, c.id); if (field.includes(s.uid)) mail(s, `${c.name} office`, 'Tournament seeding', `${TEAMS[s.uid].name} is the No. ${field.indexOf(s.uid) + 1} seed. The bracket is on the Bracket page, and you can play or watch every game from there.`, 'league', '/bracket/conf');
   }
 }
 function advanceTourney(s: GameState, g: Game) {

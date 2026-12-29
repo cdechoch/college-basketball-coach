@@ -9,6 +9,7 @@ import { personName } from '../data/generator';
 import { Rng, clamp, hashSeed } from '../lib/rng';
 import { makeTrainer } from './injuries';
 import { media } from './media';
+import { fillBoxes } from './teamStats';
 
 const PRE = 'cbb.save.'; const IDX = 'cbb.saves';
 export interface SaveMeta { slot: number; id: string; name: string; team: string; tid: number; season: string; record: string; saved: string; kb: number }
@@ -28,7 +29,7 @@ export function unpack(text: string): GameState {
 }
 /** Fills in anything an older save does not have. */
 export function upgrade(s: GameState): GameState {
-  s.rules = { ...s.rules, injuries: s.rules.injuries ?? true, pcsa: s.rules.pcsa ?? true, realign: s.rules.realign ?? true }; media(s); s.media!.seen ??= ''; s.crown ??= null; s.conf ??= {}; s.moves ??= []; s.realign ??= null;
+  s.rules = { ...s.rules, injuries: s.rules.injuries ?? true, pcsa: s.rules.pcsa ?? true, realign: s.rules.realign ?? true }; media(s); s.media!.seen ??= ''; s.crown ??= null; s.conf ??= {}; s.moves ??= []; s.realign ??= null; fillBoxes(s);
   const rng = new Rng(hashSeed(s.seed, 'trainer')); s.trainer ??= makeTrainer(rng, 89999, personName(rng), 26 + s.teams[s.uid].prestige * 0.45); for (const a of [...s.staff, ...s.pool]) a.medical ??= Math.round(clamp(30 + s.teams[s.uid].prestige * 0.3 + rng.norm() * 12, 10, 95)); return s;
 }
 const store = () => { try { return window.localStorage; } catch { return null; } };
