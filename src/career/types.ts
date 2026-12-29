@@ -99,8 +99,9 @@ export interface Nit { games: TourneyGame[]; champ: number; field: number[] }
 export interface Rules { earlyDraft: boolean; dealbreaker: boolean; fiveYear: boolean; realRosters: boolean; halfMin: number; injuries?: boolean; pcsa?: boolean; realign?: boolean }
 export interface Honor { season: number; champ: number; runner: number; nit: number; crown?: number; poy: string; you?: string }
 
-export interface Move { tid: number; from: string; to: string; season: number; why: string }
-export interface RealignState { moves: Move[]; mood: 'quiet' | 'ripple' | 'wave'; invite: { to: string; why: string; answer?: 'yes' | 'no' } | null; log: string[] }
+/** `up` is the school whose exit opened this spot, `veto` is yours, and `back` marks a return you ordered. */
+export interface Move { tid: number; from: string; to: string; season: number; why: string; up?: number; veto?: 1; back?: 1 }
+export interface RealignState { moves: Move[]; mood: 'quiet' | 'ripple' | 'wave'; invite: { to: string; why: string; answer?: 'yes' | 'no'; up?: number; fill?: boolean } | null; log: string[]; v?: 2 }
 
 export type PostKind = 'fan' | 'player' | 'team' | 'reporter' | 'rival' | 'coach';
 export interface Post { id: number; season: number; day: number; who: string; at: string; kind: PostKind; tid: number; text: string; likes: number; pid?: number; replies?: { who: string; at: string; text: string; likes: number }[]; mine?: 1 }
@@ -125,5 +126,5 @@ export interface GameState {
   /** Head athletic trainer, and whether the staff decides who plays hurt. */
   trainer?: Assistant; medAuto?: boolean;
   /** Conference changes made during this career: team id to conference id. */
-  conf?: Record<number, string>; moves?: Move[]; realign?: RealignState | null;
+  conf?: Record<number, string>; moves?: Move[]; realign?: RealignState | null; /** Season of each veto, by school and league. */ vetoes?: Record<string, number>;
 }
