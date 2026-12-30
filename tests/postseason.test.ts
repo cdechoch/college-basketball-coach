@@ -7,7 +7,7 @@ import { CAREER_ODDS, INJURIES, injure } from '../src/career/injuries';
 import { DRAFT_LOCK, departures, draftOdds, maxYears } from '../src/career/offseason';
 import { applyMembership } from '../src/career/realign';
 import { recallBox } from '../src/career/league';
-import { upgrade } from '../src/career/save';
+import { pack, unpack, upgrade } from '../src/career/save';
 import { TEAM_STATS, leaders, rankLines, STAT_BY } from '../src/career/teamStats';
 import { selectionDay } from '../src/career/calendar';
 import { Rng } from '../src/lib/rng';
@@ -25,7 +25,7 @@ beforeAll(async () => {
   while (one.phase === 'season') {
     if (awaitingSeed(one) && !early) early = `${one.day}`;
     for (const [t, cf, games] of brackets(one)) for (const g of games) if (g.d === one.day && g.hs == null) { const e = bracketEntry(one, g, t, cf); if (!e || !playable(one, e) || !postToday(one).includes(e)) missed.push(`${t} ${cf} ${g.id} day ${g.d}`); }
-    for (const g of postToday(one)) { seen[g.t]++; simOne(one, g); if (!heldLive(g) || playable(one, g)) missed.push('not held'); }
+    for (const g of postToday(one)) { seen[g.t]++; simOne(one, g); if (!heldLive(one, g) || playable(one, g)) missed.push('not held'); }
     playDay(one);
   }
 }, 240000); afterAll(() => applyMembership(null));
@@ -39,8 +39,16 @@ describe('playing the postseason game by game', () => {
   it('knows a conference tournament is coming before the bracket is drawn', () => expect(Number(early)).toBeGreaterThan(100));
   it('sends the winner of a watched game through, in all four events', async () => {
     const s = await make(22); const done = new Set<number>(); while (s.phase === 'season' && done.size < 4) {
-      const g = postToday(s).find((x) => !done.has(x.t) && x.tg != null); if (!g) { playDay(s); continue; } const r = simOne(s, g); const homeWon = r.hs > r.as; const flip = { hs: r.as, as: r.hs, ot: r.ot, box: r.box.slice() }; holdLive(g, flip); const want = homeWon ? g.a : g.h; const src = brackets(s).find((b) => b[0] === g.t && b[1] === g.cf)![2]; const node = src.find((x) => x.id === g.tg)!; const spot = mySpot(s); void spot; playDay(s); expect(node.hs === flip.hs || node.hs === flip.as).toBe(true); const next = src.find((x) => x.from?.includes(node.id)); if (next) expect([next.a, next.b]).toContain(want); done.add(g.t);
+      const g = postToday(s).find((x) => !done.has(x.t) && x.tg != null); if (!g) { playDay(s); continue; } const r = simOne(s, g); const homeWon = r.hs > r.as; const flip = { hs: r.as, as: r.hs, ot: r.ot, box: r.box.slice() }; holdLive(s, g, flip); const want = homeWon ? g.a : g.h; const src = brackets(s).find((b) => b[0] === g.t && b[1] === g.cf)![2]; const node = src.find((x) => x.id === g.tg)!; const spot = mySpot(s); void spot; playDay(s); expect(node.hs === flip.hs || node.hs === flip.as).toBe(true); const next = src.find((x) => x.from?.includes(node.id)); if (next) expect([next.a, next.b]).toContain(want); done.add(g.t);
     } expect([...done].sort()).toEqual([1, 2, 3, 5]);
+  }, 240000);
+  it('keeps early results through a refresh, and books them when the day is played', async () => {
+    let s = await make(25); const reload = () => { s = unpack(JSON.parse(JSON.stringify(pack(s)))); applyMembership(s); }; let checked = 0;
+    while (s.phase === 'season' && checked < 24) {
+      const early = postToday(s).slice(0, 3); if (!early.length) { playDay(s); continue; } const want = early.map((g) => { const r = simOne(s, g); const flip = { hs: r.as, as: r.hs, ot: r.ot, box: r.box.slice() }; holdLive(s, g, flip); return { h: g.h, a: g.a, d: g.d, hs: flip.hs, as: flip.as }; });
+      reload(); reload(); expect(s.held?.length).toBe(early.length); for (const w of want) { const g = postToday(s).find((x) => x.h === w.h && x.a === w.a && x.d === w.d)!; expect(heldLive(s, g)).toMatchObject({ hs: w.hs, as: w.as }); expect(playable(s, g)).toBe(false); }
+      playDay(s); expect(s.held).toBeUndefined(); for (const w of want) { const g = s.games.find((x) => x.h === w.h && x.a === w.a && x.d === w.d)!; expect([g.hs, g.as]).toEqual([w.hs, w.as]); expect(recallBox(s, g)).toBeTruthy(); expect(heldLive(s, g)).toBeUndefined(); checked++; }
+    } expect(checked).toBeGreaterThan(20);
   }, 240000);
   it('reaches your own conference tournament instead of skipping it', async () => { const s = await make(23, 'Duke'); let n = 0; while (s.phase === 'season' && s.day < selectionDay(s.season)) { const g = userGame(s); if (g?.t === 1) n++; playDay(s); } expect(n).toBeGreaterThan(0); }, 120000);
 });

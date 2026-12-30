@@ -3,7 +3,7 @@ import { CONFS, TEAMS } from '../src/data/loader';
 import { createGame } from '../src/career/newGame';
 import { makeSchedule, nextPhase, playDay } from '../src/career/advance';
 import { HARD_FLOOR, STAY, announceRealign, answerInvite, applyMembership, finishRealign, planRealign, playsFbs, sendAllHome, sendHome, standing, standingMoves, startRealign, stopper, strays, unknownNames, vetoAll, vetoMove } from '../src/career/realign';
-import { CAP, POWER } from '../src/career/leagues';
+import { CAP, POWER, TV, TV_ERA, dealUp, nextDeal } from '../src/career/leagues';
 import { pack, unpack } from '../src/career/save';
 import { Rng } from '../src/lib/rng';
 import type { GameState, Move } from '../src/career/types';
@@ -29,6 +29,15 @@ describe('realistic realignment over 80 careers of ten springs', () => {
     const vcu = new Set(all.filter((v) => v.tid === id('VCU') && v.to === 'BE').map((v) => v.seed)).size; expect(vcu).toBeGreaterThan(40); expect(all.filter((v) => v.to === 'BE' && v.tid !== id('VCU')).length / 80).toBeLessThan(3);
   });
   it('has quiet springs, and waits for the television deals before the biggest leagues move', () => { const p = (a: number, b: number) => all.filter((v) => v.to === 'SEC' || v.to === 'B1G' || v.to === 'B12').filter((v) => v.season - 1 >= a && v.season - 1 <= b).length; expect(p(2027, 2028)).toBeLessThan(20); expect(p(2029, 2032)).toBeGreaterThan(80); expect(all.length / 800).toBeLessThan(3); });
+});
+describe('after 2034, television deals decide who can move', () => {
+  it('has a deal for every league, and the right next year', () => { expect(CONFS.filter((c) => !TV[c.id])).toEqual([]); expect(dealUp('SEC', 2034)).toBe(true); expect(dealUp('SEC', 2035)).toBe(false); expect(nextDeal('SEC', 2035)).toBe(2044); expect(nextDeal('ACC', 2035)).toBe(2036); expect(nextDeal('ACC', 2036)).toBe(2036); expect(dealUp('B1G', 2029)).toBe(false); });
+  it('only lets schools leave a league whose deal is up, replacements and invitations included', () => {
+    const me = s.uid; const late: (Move & { y: number })[] = []; const quiet: Record<number, number> = {}; const sizes: string[] = []; let calls = 0;
+    for (let seed = 1; seed <= 40; seed++) { reset(seed, id(seed % 2 ? 'VCU' : 'Furman')); const rng = new Rng(seed); for (let y = 0; y < 22; y++) { startRealign(s); const r = s.realign!; if (s.season > TV_ERA) { for (const v of r.moves) late.push({ ...v, y: s.season }); if (r.invite) { calls++; expect(dealUp(TEAMS[s.uid].conf, s.season)).toBe(true); } if (!r.moves.length) quiet[s.season] = (quiet[s.season] ?? 0) + 1; } finishRealign(s); for (const c of CONFS) if (count(c.id) < HARD_FLOOR || count(c.id) > 22) sizes.push(`${c.id} ${count(c.id)}`); s.season++; s.mail = []; s.teams.forEach((t) => (t.prestige = Math.max(8, Math.min(95, t.prestige + rng.norm() * 2.2)))); } }
+    expect(late.length).toBeGreaterThan(300); expect(late.filter((v) => !dealUp(v.from, v.y))).toEqual([]); expect(sizes).toEqual([]); expect(calls).toBeGreaterThan(0); expect(quiet[2035]).toBeGreaterThan(5); const acc = late.filter((v) => v.from === 'ACC'); expect(acc.length).toBeGreaterThan(20); expect(acc.every((v) => v.y === 2036 || v.y === 2046)).toBe(true); s.uid = me;
+  }, 240000);
+  it('still sends a school home when you ask, deal or no deal', () => { reset(7); s.season = 2037; s.conf![id('Dayton')] = 'BE'; s.moves!.unshift({ tid: id('Dayton'), from: 'A10', to: 'BE', season: 2030, why: '' }); applyMembership(s); s.realign = planRealign(s); if (!s.realign.moves.some((v) => v.tid === id('Dayton'))) expect(sendHome(s, id('Dayton'))).toBe(true); });
 });
 describe('your veto', () => {
   const chain = () => { for (let seed = 1; seed < 400; seed++) { reset(seed); s.season = 2030; s.realign = planRealign(s); const r = s.realign; const kid = r.moves.find((v) => v.up != null); if (kid && r.moves.length > 2 && r.moves.some((v) => v.up == null && v.tid !== kid.up)) return { r, kid, root: r.moves.find((v) => v.tid === kid.up)! }; } throw new Error('no chain'); };
