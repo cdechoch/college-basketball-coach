@@ -11,7 +11,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck, then write dist/
 npm run preview    # serve the production build
-npm test           # 72 tests, about two minutes
+npm test           # 73 tests, about two minutes
 ```
 
 ## Put it on GitHub Pages
