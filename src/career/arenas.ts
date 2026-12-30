@@ -5,7 +5,7 @@ import type { GameState } from './types';
 
 export interface ArenaFacts { title: string; url: string; text: string; capacity?: number; opened?: string; source?: string; image?: { src: string; credit: string; license: string; page: string } }
 /** Bumped when the lookup changes, so a wrong photo saved by an older version is dropped. */
-const KEY = 'cbb.arena3.'; try { for (const k of Object.keys(localStorage)) if (/^cbb\.arena\d*\./.test(k) && !k.startsWith(KEY)) localStorage.removeItem(k); } catch { /* storage is off */ }
+const KEY = 'cbb.arena4.'; try { for (const k of Object.keys(localStorage)) if (/^cbb\.arena\d*\./.test(k) && !k.startsWith(KEY)) localStorage.removeItem(k); } catch { /* storage is off */ }
 const mem = new Map<number, ArenaFacts | null>();
 const cleanName = (n: string) => n.replace(/\s*\(([^)]*)\)/, '').trim();
 const strip = (h: string) => { const d = new DOMParser().parseFromString(h, 'text/html'); return (d.body.textContent ?? '').replace(/\s+/g, ' ').trim(); };
@@ -14,6 +14,10 @@ export function cachedArena(id: number): ArenaFacts | null { if (mem.has(id)) re
 export interface ArenaPage { title: string; index?: number; missing?: boolean; extract?: string; fullurl: string; pageimage?: string; thumbnail?: { source: string; width: number; height: number }; pageprops?: { wikibase_item?: string; disambiguation?: string } }
 /** True for a page about an indoor court: not a football or baseball stadium, a team, a season or a company. */
 export const isCourt = (p: ArenaPage) => { const x = p.extract ?? ''; return p.pageprops?.disambiguation == null && !/basketball$|football|baseball|softball|soccer|season$|\bteam$/i.test(p.title) && !(/\bstadium\b/i.test(p.title) && !/indoor/i.test(p.title)) && !/\b(football|baseball|softball|soccer)[- ](specific )?(stadium|field|park)\b/i.test(x) && /\barena|gymnasium|\bgym\b|basketball|coliseum|fieldhouse|field house|multi-?purpose|indoor/i.test(x); };
+/** The seat count an article gives for its own building, or 0. Skips a number that belongs to the gym it replaced. */
+export function seatsIn(text: string): number {
+  for (const m of text.matchAll(/(\d{1,2},\d{3}|\d{4,5})[- ](?:seat|capacity)|(?:capacity|seats|seating)[^.]{0,40}?(\d{1,2},\d{3})/gi)) if (!/\breplac[^.]*$/i.test(text.slice(0, m.index))) return Number((m[1] ?? m[2]).replace(',', '')); return 0;
+}
 /** Best search result for an arena name, for a building renamed since the list was checked. The name itself has to match. */
 export function pickArena(pages: ArenaPage[], name: string): ArenaPage | undefined {
   const words = name.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/^(the|arena|center|centre|gym|gymnasium|coliseum|fieldhouse|field|house|hall)$/.test(w));
@@ -35,8 +39,7 @@ export async function loadArena(id: number): Promise<ArenaFacts | null> {
     const [img, wd] = await Promise.all([file ? api('en.wikipedia.org', { action: 'query', titles: `File:${file}`, prop: 'imageinfo', iiprop: 'extmetadata|url', iiurlwidth: '960' }).catch(() => null) : null, p?.pageprops?.wikibase_item ? api('www.wikidata.org', { action: 'wbgetentities', ids: p.pageprops.wikibase_item, props: 'claims' }).catch(() => null) : null]);
     const info = img?.query?.pages?.[0]?.imageinfo?.[0]; if (info && (info.thumburl || p?.thumbnail)) out.image = { src: info.thumburl ?? p!.thumbnail!.source, credit: strip(info.extmetadata?.Artist?.value ?? 'Wikimedia Commons').slice(0, 90), license: info.extmetadata?.LicenseShortName?.value ?? 'See file page', page: info.descriptionurl };
     else if (A.photo?.src) out.image = { src: A.photo.src, credit: A.photo.by!, license: 'source', page: A.photo.link! };
-    const claims = (wd?.entities ? (Object.values(wd.entities)[0] as { claims?: Record<string, { rank: string; mainsnak: { datavalue?: { value: { amount?: string; time?: string } } } }[]> }).claims : null) ?? {}; const val = (k: string) => (claims[k]?.find((c) => c.rank === 'preferred') ?? claims[k]?.[claims[k].length - 1])?.mainsnak.datavalue?.value; const cap = Number(val('P1083')?.amount); if (cap > 300) out.capacity = cap; const open = (val('P1619') ?? val('P571'))?.time; if (open) out.opened = open.slice(1, 5);
-    if (!out.capacity) { const m = out.text.match(/([\d]{1,2},\d{3}|\d{4,5})[- ](?:seat|capacity)|(?:capacity|seats|seating)[^.]{0,40}?(\d{1,2},\d{3})/i); if (m) out.capacity = Number((m[1] ?? m[2]).replace(',', '')); }
+    const claims = (wd?.entities ? (Object.values(wd.entities)[0] as { claims?: Record<string, { rank: string; mainsnak: { datavalue?: { value: { amount?: string; time?: string } } } }[]> }).claims : null) ?? {}; const val = (k: string) => (claims[k]?.find((c) => c.rank === 'preferred') ?? claims[k]?.[claims[k].length - 1])?.mainsnak.datavalue?.value; const cap = seatsIn(out.text) || Number(val('P1083')?.amount); if (cap > 300) out.capacity = cap; const open = (val('P1619') ?? val('P571'))?.time; if (open) out.opened = open.slice(1, 5);
     if (A.capacity) out.capacity = A.capacity; if (A.opened) out.opened = A.opened;
     mem.set(id, out); try { localStorage.setItem(KEY + id, JSON.stringify(out)); } catch { /* looked up again next visit */ } return out;
   } catch { return null; }
