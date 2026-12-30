@@ -11,7 +11,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck, then write dist/
 npm run preview    # serve the production build
-npm test           # 57 tests, about two minutes
+npm test           # 72 tests, about two minutes
 ```
 
 ## Put it on GitHub Pages
@@ -49,6 +49,7 @@ src/
   App.tsx  main.tsx  index.css
   data/
     teams365.json              schools, conferences, colors, prestige, eligibility dates
+    arenas.json                arena names, pages, photos and facts that need a correction
     rosters.json               13 real players per team with ratings and stats
     season.json                2026-27 schedule, results and team totals to date
     recruits.json              empty by default, for named prospects
@@ -78,7 +79,7 @@ src/
     voices.ts                  live server link and in-browser voice
     studio.ts                  halftime, postgame, Selection Sunday, call-in show
   career/
-    injuries.ts transfers.ts realign.ts leagues.ts media.ts arenas.ts lines.ts
+    injuries.ts transfers.ts realign.ts leagues.ts media.ts arenas.ts lines.ts playerSearch.ts
     newGame.ts                 the three starting points
     advance.ts                 daily clock, postseason, phase changes
     league.ts                  records, NET, RPI, quadrants, poll
@@ -152,7 +153,9 @@ With no model set, it speaks lines the game writes. Endpoints: `WS /ws/commentar
 
 The game draws its own crest for each school and league. To use images you have, open Settings, then Logos and networks, and pick the files. Name each one after the school, its abbreviation, the conference or the network. They are kept in that browser and never uploaded, so do not add them to the repository.
 
-Arena photos and descriptions load from Wikipedia and Wikimedia Commons when you open an arena, with credit shown beside them.
+Arena photos and descriptions load from Wikipedia and Wikimedia Commons when you open an arena, with credit shown beside them. All 365 were checked by hand. `src/data/arenas.json` holds the exceptions: a better arena name, a Wikipedia page with another title, a photo, or facts for a building with no article.
+
+Where Wikipedia has no free photo, the game shows the school's own by linking to it on the school's site, credited underneath. Those photos are not copied into this repo and are not freely licensed. To take one out, delete its `photo` line.
 
 ## Data
 
@@ -192,15 +195,19 @@ Recruiting classes are generated. Real high school prospects are mostly minors, 
 
 ## Rules worth knowing
 
-- **Postseason.** Every conference tournament, NCAA Tournament, NIT and Crown game can be simmed or watched in 3D on its day, from the Bracket page, the Office or National, then Scores. A game you play early is held until the day ends, then its winner moves on. "Sim the rest of today" and "Sim Round of 32" stop at your own game.
+- **Postseason.** Every conference tournament, NCAA Tournament, NIT and Crown game can be simmed or watched in 3D on its day, from the Bracket page, the Office or National, then Scores. A game you play early is held until the day ends, then its winner moves on. Held results are saved with the career, so refreshing or closing the page keeps them. "Sim the rest of today" and "Sim Round of 32" stop at your own game.
+- **Sim to half.** While you watch a game, "Sim to half" plays the rest of the first half at once and stops at halftime, so you can make changes and watch the second half. "Sim to the end" still finishes the game.
 - **The draft.** Anyone rated 90 or better with eligibility left always declares. A player who reaches 90 in summer training plays the next season first. Turning off "Early NBA Draft entry" turns this off too.
 - **Career-ending injuries.** About one a decade across Division I (`CAREER_ODDS` in `src/career/injuries.ts`).
 - **Team stats.** National, then Team stats, ranks all 365 teams in 26 categories. Team, then Rankings, shows where yours stands in the country and in its league. Rebounds and turnovers are the ones credited to players, so real-season numbers run a little under ESPN's team totals.
+- **Find a player.** Press `/`, or use "Find a player" in the menu, to search every roster, the transfer portal and four recruiting classes by name or school. It ignores accents and punctuation, takes names in any order, and allows one wrong letter. The same search is under National, then Players.
 - **Injuries.** Nineteen types. The medical grade is mostly the head athletic trainer and partly the assistants. It sets how long players are out, how tight the estimate is and how much a serious injury takes away. Playing hurt lowers ability that night, risks something worse, and can cost speed and durability for good.
 - **Transfers.** Follows the Protect College Sports Act as reported in December 2026: one free transfer, then a year out for each one after it unless the player graduated or his head coach left. The game assumes the Act is signed on January 4, 2027. The Act's exceptions for a dropped sport and for safety cases are not simulated. From 2029-30 a roster may hold two international players.
 - **Realignment.** Leagues trade members each spring, and you can veto any move before it becomes official. Vetoing a move also cancels the replacements behind it, and keeps it off the table for five years. Your own school may get an invitation, and you decide.
     - A school only moves up. Power leagues take schools with top-level football. The Big East takes basketball schools. Leagues stay close to their map, and a school that moves stays at least five seasons.
     - The SEC, Big Ten, Big 12 and ACC mostly wait for their television deals (2030, 2031 and 2034) and for the ACC's exit fee to drop by 2030-31.
+    - From the spring of 2035 on, a school can only leave when its own league's television deal is ending. That covers replacements and invitations to your school too. The Realignment page lists which deals are up and when the biggest leagues are next.
+    - The deal calendar is `TV` in `src/career/leagues.ts`. The first end date is the reported one for the SEC, Big Ten, Big 12, ACC, Big East, Pac-12 and Mountain West. The rest, and every renewal length, are estimates you can edit.
     - "Undo earlier moves" on the same page sends schools from older careers back to their real leagues.
     - The pecking order, wish lists and distances are in `src/career/leagues.ts` and are judgment calls you can edit.
 - **Leaving early.** NBA Draft, overseas, career-ending injury, and a few rare reasons that only apply to players the game created.
