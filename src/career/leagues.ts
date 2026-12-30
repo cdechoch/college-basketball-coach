@@ -37,6 +37,17 @@ export const CLIMB: Record<string, Record<string, number>> = {
   MW: { 'South Dakota State': 4, Montana: 3, 'Montana State': 3, Idaho: 1, 'Weber State': 1 }, CUSA: { 'Tarleton State': 4, 'Stephen F. Austin': 3, 'Abilene Christian': 3, 'Eastern Kentucky': 2, 'Austin Peay': 2, Chattanooga: 1.5, McNeese: 1.5, 'East Tennessee State': 1 },
   SBC: { Chattanooga: 2, McNeese: 2, 'Eastern Kentucky': 2, 'East Tennessee State': 1 }, MAC: { 'Youngstown State': 3, 'Stony Brook': 2, 'Robert Morris': 0.5 },
 };
+/**
+ * Television deals: the spring the current one runs out, then how long each new one lasts. The first year is the reported one for the
+ * SEC, Big Ten, Big 12, ACC, Big East, Pac-12 and Mountain West. Everything else, renewals included, is an estimate you can edit.
+ */
+export const TV: Record<string, [number, number]> = { SEC: [2034, 10], B1G: [2030, 7], B12: [2031, 6], ACC: [2036, 10], BE: [2031, 6], P12: [2031, 5], MW: [2032, 6], AMER: [2032, 6], A10: [2029, 7], MVC: [2029, 6], WCC: [2027, 5], CUSA: [2027, 5], MAC: [2027, 6], SBC: [2031, 7], CAA: [2029, 6], BW: [2030, 6], SOC: [2030, 5], SUM: [2029, 5], HOR: [2030, 7], BSKY: [2031, 7], METRO: [2030, 6], UAC: [2030, 5], BSO: [2030, 8], ASUN: [2031, 5], PAT: [2030, 7], AE: [2029, 5], SLC: [2031, 8], OVC: [2030, 5], NEC: [2030, 6], IVY: [2030, 10], SWAC: [2030, 6], MEAC: [2030, 6] };
+/** After this spring a school can only change leagues when its own league's television deal runs out. */
+export const TV_ERA = 2034;
+export const dealUp = (c: string, y: number) => { const [first, len] = TV[c]; return y >= first && (y - first) % len === 0; };
+/** The next spring, this one included, that a league's deal runs out. */
+export const nextDeal = (c: string, y: number) => { const [first, len] = TV[c]; return y <= first ? first : first + Math.ceil((y - first) / len) * len; };
+
 /** First season in the current league for schools that moved in real life not long ago. They are not leaving again soon. */
 export const JOINED: Record<string, number> = { BYU: 2024, Cincinnati: 2024, Houston: 2024, UCF: 2024, Texas: 2025, Oklahoma: 2025, USC: 2025, UCLA: 2025, Oregon: 2025, Washington: 2025, SMU: 2025, California: 2025, Stanford: 2025, Arizona: 2025, 'Arizona State': 2025, Colorado: 2025, Utah: 2025, Massachusetts: 2026, Delaware: 2026, 'Missouri State': 2026, 'Grand Canyon': 2026, Gonzaga: 2027, 'San Diego State': 2027, 'Boise State': 2027, 'Colorado State': 2027, 'Utah State': 2027, 'Fresno State': 2027, 'Texas State': 2027, UTEP: 2027, 'UC Davis': 2027, "Hawai'i": 2027, 'Louisiana Tech': 2027, 'Northern Illinois': 2027, Denver: 2027, 'Utah Valley': 2027, 'California Baptist': 2027, 'Seattle U': 2026, 'Tennessee Tech': 2027 };
 /** The two leagues of historically Black colleges. */

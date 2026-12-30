@@ -3,7 +3,7 @@ import { CONF, CONFS, TEAMS } from '../data/loader';
 import { Rng, clamp, hashSeed } from '../lib/rng';
 import { story } from './media';
 import { mail } from './mail';
-import { ALIAS_FBS, CAP, CLIMB, FBS_LEAGUES, FLOOR, HBCU, JOINED, LIST_ONLY, NO_FBS, POWER, RADIUS, SOUTH, SOUTHERN, STANDING, WISH, miles } from './leagues';
+import { ALIAS_FBS, CAP, CLIMB, FBS_LEAGUES, FLOOR, HBCU, JOINED, LIST_ONLY, NO_FBS, POWER, RADIUS, SOUTH, SOUTHERN, STANDING, TV_ERA, WISH, dealUp, miles } from './leagues';
 import type { GameState, Move, RealignState } from './types';
 
 const HOME = TEAMS.map((t) => t.conf); const START = TEAMS.map((t) => t.prestige); const ID = new Map(TEAMS.map((t) => [t.name, t.id]));
@@ -32,6 +32,7 @@ const heat = (s: GameState, tid: number) => (tid === s.uid ? clamp((s.teams[tid]
 export function appeal(s: GameState, m: Map1, to: string, tid: number): number {
   const t = TEAMS[tid], from = m[tid]; if (from === to || to === 'IVY' || from === 'IVY' || t.name === 'Army' || t.name === 'Navy') return 0;
   if (s.season + 1 - since(s, tid) < STAY) return 0; const no = s.vetoes?.[`${tid}>${to}`]; if (no != null && s.season - no < VETO_YEARS) return 0;
+  if (s.season > TV_ERA && !dealUp(from, s.season)) return 0;
   const fbs = FBS.has(tid), ball = FBS_LEAGUES.has(to), wish = WISH[to]?.[t.name] ?? 0; const climb = fbs ? 0 : CLIMB[to]?.[t.name] ?? 0;
   // Nobody takes a step down.
   if (standing(s, to, m) - standing(s, from, m) < (climb ? 2 : 3)) return 0;
@@ -66,18 +67,31 @@ function add(s: GameState, rng: Rng, m: Map1, st: RealignState, moved: Set<numbe
   }
   return false;
 }
-/** Chance that a power league expands this spring. Television contracts end in 2030, 2031 and 2034, and leaving the ACC gets cheaper by 2030-31. */
+/** Chance that a power league expands this spring, up to 2034. After that the deals themselves decide. Television contracts end in 2030, 2031 and 2034, and leaving the ACC gets cheaper by 2030-31. */
 export const powerOdds = (y: number) => (y < 2029 ? 0.04 : y <= 2032 ? 0.4 : y === 2033 ? 0.15 : y <= 2036 ? 0.3 : 0.12);
 /** Decides the spring's moves. If your school is wanted, the offer waits for your answer. */
 export function planRealign(s: GameState): RealignState {
   const st: RealignState = { moves: [], mood: 'quiet', invite: null, log: [], v: 2 }; if (s.rules.realign === false) return st;
   const rng = new Rng(hashSeed(s.seed, 'realign', s.season)); const m = TEAMS.map((t) => t.conf); const moved = new Set<number>(); const open = (l: string[]) => l.filter((c) => size(m, c) < CAP[c]); const go = (l: string[], w: (c: string) => number) => { const o = open(l); return o.length > 0 && add(s, rng, m, st, moved, rng.weighted(o, w)!, undefined); };
   for (const c of CONFS) if (c.id !== 'IVY' && size(m, c.id) < HARD_FLOOR) add(s, rng, m, st, moved, c.id, undefined);
+  if (s.season > TV_ERA) { tvSpring(s, rng, m, st, moved); st.mood = moodOf(st); return st; }
   if (rng.chance(powerOdds(s.season))) { const to = rng.weighted(open(['SEC', 'B1G', 'B12']), (c) => (c === 'B12' ? 0.8 : 1)); const x = rng.next(); if (to) for (let k = 0; k < (x < 0.3 ? 1 : x < 0.85 || s.season < 2029 ? 2 : 4); k++) if (size(m, to) < CAP[to]) add(s, rng, m, st, moved, to, undefined); }
   if (rng.chance(size(m, 'BE') < 12 ? 0.35 : 0.1)) go(['BE'], () => 1);
   if (rng.chance(0.55)) go(['P12', 'A10', 'AMER', 'MW', 'MVC', 'WCC', 'CUSA', 'MAC', 'SBC'], (c) => (c === 'P12' && size(m, c) < 10 ? 3 : 1));
   const low = CONFS.filter((c) => STANDING[c.id] < 50 && c.id !== 'IVY').map((c) => c.id); if (rng.chance(0.7)) go(low, () => 1); if (rng.chance(0.25)) go(low, () => 1);
-  st.mood = !st.moves.length ? 'quiet' : st.moves.length > 5 || st.moves.filter((v) => POWER.has(v.to)).length > 1 ? 'wave' : 'ripple'; return st;
+  st.mood = moodOf(st); return st;
+}
+const moodOf = (st: RealignState) => (!st.moves.length ? 'quiet' : st.moves.length > 5 || st.moves.filter((v) => POWER.has(v.to)).length > 1 ? 'wave' : 'ripple');
+/** From 2035 on, only leagues whose television deal is running out can lose schools, so moves come in bunches around the big renewals. */
+function tvSpring(s: GameState, rng: Rng, m: Map1, st: RealignState, moved: Set<number>) {
+  const room = (c: string) => size(m, c) < CAP[c]; const pull = (to: string) => TEAMS.reduce((a, t) => a + (moved.has(t.id) ? 0 : appeal(s, m, to, t.id)), 0);
+  const draw = (list: string[], n: number, w: (c: string) => number = () => 1) => { for (let k = 0; k < n; k++) { const o = list.filter((c) => room(c) && pull(c) > 0); const to = o.length ? rng.weighted(o, w)! : undefined; if (!to || !add(s, rng, m, st, moved, to, undefined)) return; } };
+  // Leagues still short from an earlier spring look first, now that other schools are free to talk.
+  for (const c of CONFS) if (c.id !== 'IVY' && size(m, c.id) < FLOOR[c.id] && rng.chance(0.7)) add(s, rng, m, st, moved, c.id, undefined);
+  const big = [...POWER].filter((c) => dealUp(c, s.season)).length; if (rng.chance(big ? 0.85 : 0.3)) draw(['SEC', 'B1G', 'B12'], big ? rng.pick([1, 2, 2, 3]) : 1, (c) => (c === 'B12' ? 0.8 : 1));
+  if (rng.chance(size(m, 'BE') < 12 ? 0.5 : 0.3)) draw(['BE'], 1);
+  if (rng.chance(0.6)) draw(['P12', 'A10', 'AMER', 'MW', 'MVC', 'WCC', 'CUSA', 'MAC', 'SBC'], rng.chance(0.3) ? 2 : 1, (c) => (c === 'P12' && size(m, c) < 10 ? 3 : 1));
+  if (rng.chance(0.7)) draw(CONFS.filter((c) => STANDING[c.id] < 50 && c.id !== 'IVY').map((c) => c.id), rng.chance(0.3) ? 2 : 1);
 }
 export function startRealign(s: GameState) {
   s.realign = planRealign(s); const r = s.realign;

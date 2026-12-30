@@ -17,7 +17,7 @@ import { autoPortal, departures, fitOffers, lateSignings, openBudget, resolveRet
 import { invalidateTiers } from './nil';
 import { recruit, recruitingWeek, weeklyHours } from './recruiting';
 import { bookTeams } from './teamStats';
-import { ATTR_KEYS, type Game, type GameState, type Phase, type TourneyGame } from './types';
+import { ATTR_KEYS, type Game, type GameState, type HeldGame, type Phase, type TourneyGame } from './types';
 import { ovrOf, A } from '../sim/ratings';
 
 export interface LiveResult { hs: number; as: number; ot: number; box: Int32Array }
@@ -27,10 +27,9 @@ export const nextUserGame = (s: GameState): Game | undefined => s.games.find((g)
 type Tourney = 1 | 2 | 3 | 5;
 function post(s: GameState, tg: TourneyGame, t: Tourney, cf?: string, home = false) { if (tg.a < 0 || tg.b < 0) return; const swap = home && tg.sb < tg.sa; s.games.push({ d: tg.d, h: swap ? tg.b : tg.a, a: swap ? tg.a : tg.b, n: home ? 0 : 1, c: 0, t, ev: tg.label, tg: tg.id, ...(cf ? { cf } : {}) }); }
 
-/** Results of games watched in 3D, booked when their day is played. */
-const watched = new WeakMap<Game, LiveResult>();
-export const holdLive = (g: Game, r: LiveResult) => { watched.set(g, r); };
-export const heldLive = (g: Game) => watched.get(g);
+/** Results of games you watched or simmed early. They save with the career, so a refresh keeps them, and are booked when their day is played. */
+export const holdLive = (s: GameState, g: Game, r: LiveResult) => { s.held = [...(s.held ?? []).filter((x) => x.d === g.d && (x.h !== g.h || x.a !== g.a)), { d: g.d, h: g.h, a: g.a, hs: r.hs, as: r.as, ot: r.ot, box: Array.from(r.box) }]; };
+export const heldLive = (s: GameState, g: Game): HeldGame | undefined => (g.hs == null ? s.held?.find((x) => x.d === g.d && x.h === g.h && x.a === g.a) : undefined);
 
 // ------------------------------------------------- playing tournament games
 /** Conference tournaments, the NCAA Tournament, the NIT and the Crown. Early-season events are not on this list. */
@@ -43,9 +42,9 @@ export function postToday(s: GameState): Game[] {
 /** The schedule entry behind a bracket line, once both teams are known. */
 export const bracketEntry = (s: GameState, tg: TourneyGame, t: 1 | 2 | 3 | 5, cf?: string): Game | undefined => (tg.a < 0 || tg.b < 0 ? undefined : s.games.find((g) => g.t === t && g.tg === tg.id && g.cf === cf));
 /** Can this game be watched or simmed on its own right now? */
-export const playable = (s: GameState, g: Game) => s.phase === 'season' && g.d === s.day && g.hs == null && !watched.has(g) && g.h < 1000 && g.a < 1000;
+export const playable = (s: GameState, g: Game) => s.phase === 'season' && g.d === s.day && g.hs == null && !heldLive(s, g) && g.h < 1000 && g.a < 1000;
 /** Sims one game without touching the rest of the day. It gives the same result the day would have. */
-export function simOne(s: GameState, g: Game): LiveResult { const r = playGame(simTeam(s, g.h), simTeam(s, g.a), gameSeed(s, g), !!g.n); const out = { hs: r.hs, as: r.as, ot: r.ot, box: BOX.slice() }; holdLive(g, out); return out; }
+export function simOne(s: GameState, g: Game): LiveResult { const r = playGame(simTeam(s, g.h), simTeam(s, g.a), gameSeed(s, g), !!g.n); const out = { hs: r.hs, as: r.as, ot: r.ot, box: BOX.slice() }; holdLive(s, g, out); return out; }
 /** A bracket spot your team already holds, even when the opponent is not known. */
 export const mySpot = (s: GameState): (TourneyGame & { t: 1 | 2 | 3 | 5 }) | undefined => {
   const all = [...s.confT.flatMap((c) => c.games.map((g) => ({ ...g, t: 1 as const }))), ...(s.ncaa?.games ?? []).map((g) => ({ ...g, t: 2 as const })), ...(s.nit?.games ?? []).map((g) => ({ ...g, t: 3 as const })), ...(s.crown?.games ?? []).map((g) => ({ ...g, t: 5 as const }))];
@@ -62,12 +61,13 @@ const PCSA_DAY = 64;
 export function playDay(s: GameState): Game[] {
   healUp(s, dirty); const today = s.games.filter((g) => g.d === s.day && g.hs == null); let mineBox: Int32Array | undefined;
   for (const g of today) {
-    const mine = g.h === s.uid || g.a === s.uid; const live = watched.get(g);
-    if (live) { g.hs = live.hs; g.as = live.as; if (live.ot) g.ot = live.ot; mergeBox(s.teams[g.h].roster, 0, live.box); mergeBox(s.teams[g.a].roster, 1, live.box); record(s, g); rememberBox(s, g, live.box); watched.delete(g); }
+    const mine = g.h === s.uid || g.a === s.uid; const kept = heldLive(s, g); const live = kept && { ...kept, box: Int32Array.from(kept.box) };
+    if (live) { g.hs = live.hs; g.as = live.as; if (live.ot) g.ot = live.ot; mergeBox(s.teams[g.h].roster, 0, live.box); mergeBox(s.teams[g.a].roster, 1, live.box); record(s, g); rememberBox(s, g, live.box); }
     else { simGame(s, g); if (mine) rememberBox(s, g, BOX); }
     const box = live?.box ?? BOX; if (mine) mineBox = box.slice(); if (gameInjuries(s, g, box)) { dirty(g.h); dirty(g.a); }
     bookTeams(s, g, box); if (isPost(g) && !mine) rememberBox(s, g, box); if (mine) afterUserGame(s, g);
   }
+  s.held = undefined;
   for (const n of nextEventGames(today as SchedGame[], s.day)) s.games.push(n as Game);
   for (const g of today) if (g.tg != null) advanceTourney(s, g);
   dailyMedia(s, today, () => mineBox); if (s.season === 2027 && s.day === PCSA_DAY && pcsaOn(s)) { story(s, 'pcsa', {}, [], 'rules', true); mail(s, 'Compliance', 'New transfer rules', 'The Protect College Sports Act is now law. Every player gets one free transfer from here on, and the slate is clean for anyone who moved before this season. A second transfer means a year on the bench unless he has his degree or his head coach has left. You also cannot take away a scholarship for performance or injury.', 'league'); }
