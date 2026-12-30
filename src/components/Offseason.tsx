@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check, X } from 'lucide-react';
-import { CONF, TEAMS } from '../data/loader';
+import { CONF, CONFS, TEAMS } from '../data/loader';
 import { STAT } from '../data/types';
 import { commit, useGame } from '../career/store';
 import { finishOf } from '../career/advance';
@@ -16,6 +16,7 @@ import { Button, Empty, Grade, Mark, Panel, Stars, Stat, Ticks, cx, yearText } f
 import { findPlayer } from './Team';
 import { ConfMark } from './ui';
 import { answerInvite, homeLeague, keepAway, sendAllHome, sendHome, stopper, strays, vetoAll, vetoMove } from '../career/realign';
+import { TV_ERA, dealUp, nextDeal } from '../career/leagues';
 import { recruit } from '../career/recruiting';
 import { trainerPool } from '../career/coach';
 import { media } from '../career/media';
@@ -46,8 +47,16 @@ function Realign({ s }: { s: GameState }) {
       <Mark id={m.tid} size="sm" /><div className={cx('flex-1 min-w-0 sm:min-w-48', off && 'text-mute')}><p className={cx('font-medium', off && 'line-through')}>{TEAMS[m.tid].name}</p><p className={cx('text-[13px]', !off && 'text-ink2')}>{off ? (by === m.tid ? `Vetoed. Staying in the ${nm(m.from)}.` : `Off, because ${TEAMS[by].name} is staying put.`) : `${m.why[0].toUpperCase() + m.why.slice(1)}.${m.up != null && r.moves.some((x) => x.tid === m.up) ? ` Takes the spot ${TEAMS[m.up].name} left.` : ''}`}</p></div>
       <span className={cx('inline-flex items-center gap-2 max-sm:order-last max-sm:w-full max-sm:pl-10 max-sm:text-[13px]', off && 'opacity-45')}><ConfMark id={m.from} size={20} />{nm(m.from)}<ArrowRight size={16} strokeWidth={1.5} className="text-mute" aria-label="to" /><ConfMark id={m.to} size={20} />{nm(m.to)}</span>
       <span className="w-20 flex justify-end ml-auto">{m.back ? <Button size="sm" aria-label={`Cancel the return of ${TEAMS[m.tid].name}`} onClick={() => { keepAway(s, m.tid); commit(); }}>Cancel</Button> : own || (off && by !== m.tid) ? null : <Button size="sm" aria-label={`${m.veto ? 'Allow' : 'Veto'} ${TEAMS[m.tid].name} to the ${nm(m.to)}`} onClick={() => { vetoMove(s, m.tid, !m.veto); commit(); }}>{m.veto ? 'Allow' : 'Veto'}</Button>}</span></li>; })}</ul> : <Empty>No school is changing leagues this year.</Empty>}</Panel>
+    {s.season > TV_ERA && <TvDeals season={s.season} mine={mine} />}
     {away.length > 0 && <Panel title="Undo earlier moves" flush right={<Button size="sm" onClick={() => { sendAllHome(s); commit(); toast('Every school goes back to its real league next season'); }}>Restore the real leagues</Button>}><ul className="divide-y divide-line">{away.map((id) => <li key={id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5"><Mark id={id} size="sm" /><span className="flex-1 min-w-0"><span className="font-medium block">{TEAMS[id].name}</span><span className="text-ink2 text-[13px] block">Now in the {nm(TEAMS[id].conf)}</span></span><Button size="sm" onClick={() => { if (!sendHome(s, id)) toast(`The ${nm(TEAMS[id].conf)} would be left with too few schools`); commit(); }}>Back to the {nm(homeLeague(id))}</Button></li>)}</ul></Panel>}
     <p className="text-ink2 px-1 max-w-prose">Moves become official when you leave this page and start with next season's schedule. A vetoed move also cancels the replacements behind it and stays off the table for five years. If you skip an invitation, your school stays where it is.</p></div>;
+}
+/** From 2035 on, who can leave this spring depends on whose television deal is ending. */
+function TvDeals({ season, mine }: { season: number; mine: string }) {
+  const nm = (c: string) => CONF.get(c)!.name; const up = CONFS.filter((c) => dealUp(c.id, season)); const big = ['SEC', 'B1G', 'B12', 'ACC', 'BE'].map((c) => ({ c, y: nextDeal(c, season + 1) })).sort((a, b) => a.y - b.y);
+  return <Panel title="TV deals"><p>{up.length ? 'These leagues have a TV deal ending this spring, so only their schools can leave.' : 'No league has a TV deal ending this spring, so every school is staying put.'}{!dealUp(mine, season) && ` The ${nm(mine)} deal runs through ${nextDeal(mine, season)}.`}</p>
+    {up.length > 0 && <ul className="flex flex-wrap gap-x-5 gap-y-2 mt-3">{up.map((c) => <li key={c.id} className="inline-flex items-center gap-2"><ConfMark id={c.id} size={20} />{c.name}</li>)}</ul>}
+    <p className="text-ink2 text-[13px] mt-4 pt-4 border-t border-line">After this spring, the biggest leagues are up again in:</p><dl className="flex flex-wrap gap-x-6 gap-y-2 mt-2 text-[13px]">{big.map(({ c, y }) => <div key={c} className="flex gap-2"><dt className="text-ink2">{nm(c)}</dt><dd className="num font-medium">{y}</dd></div>)}</dl></Panel>;
 }
 /** Fans call in once a year, in four languages. */
 function CallIn({ s }: { s: GameState }) {

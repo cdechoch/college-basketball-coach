@@ -109,6 +109,9 @@ export interface NewsItem { id: number; season: number; day: number; tag: 'game'
 /** Feeds plus the counters that keep any generated line from appearing twice in a career. */
 export interface Media { posts: Post[]; news: NewsItem[]; said: Record<string, number>; seen: string; fans: number }
 
+/** A game finished early on today's card, kept with the career until the day is played. */
+export interface HeldGame { d: number; h: number; a: number; hs: number; as: number; ot: number; box: number[] }
+
 export interface GameState {
   v: 1; id: string; seed: number; created: string; saved: string;
   path: 'career' | 'open'; start: 'today' | 'tipoff' | 'next'; rules: Rules;
@@ -126,5 +129,5 @@ export interface GameState {
   /** Head athletic trainer, and whether the staff decides who plays hurt. */
   trainer?: Assistant; medAuto?: boolean;
   /** Conference changes made during this career: team id to conference id. */
-  conf?: Record<number, string>; moves?: Move[]; realign?: RealignState | null; /** Season of each veto, by school and league. */ vetoes?: Record<string, number>;
+  conf?: Record<number, string>; moves?: Move[]; realign?: RealignState | null; /** Season of each veto, by school and league. */ vetoes?: Record<string, number>; /** Results already in from today's card. */ held?: HeldGame[];
 }

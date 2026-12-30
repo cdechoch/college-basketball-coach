@@ -1,12 +1,16 @@
 /** Bundled data plus user imports. Everything that enters the game passes a check here first. */
 import teamsJson from './teams365.json';
+import arenasJson from './arenas.json';
 import { POSITIONS, type ConferenceInfo, type Pos, type RecruitRow, type RosterRow, type RostersFile, type SeasonFile, type TeamInfo, type TeamsFile } from './types';
 import { generateRoster } from './generator';
 import { BASE, HEIGHT, WEIGHT, fitOvr } from '../sim/ratings';
 import { Rng, hashSeed } from '../lib/rng';
 
 const file = teamsJson as unknown as TeamsFile;
-export const TEAMS: TeamInfo[] = file.teams;
+/** What arenas.json can say about a home court: a better name, its Wikipedia page, a photo (a Commons file, or a link to the school's own), or facts when there is no page. */
+export interface ArenaEntry { name?: string; page?: string; photo?: { file?: string; src?: string; by?: string; link?: string }; text?: string; url?: string; source?: string; capacity?: number; opened?: string }
+export const ARENAS: Record<string, ArenaEntry> = Object.fromEntries(Object.entries(arenasJson as Record<string, string | ArenaEntry>).map(([k, v]) => [k, typeof v === 'string' ? { page: v } : v]));
+export const TEAMS: TeamInfo[] = file.teams.map((t) => (ARENAS[t.espn]?.name ? { ...t, arena: ARENAS[t.espn].name! } : t));
 export const CONFS: ConferenceInfo[] = file.conferences.filter((c) => file.teams.some((t) => t.conf === c.id));
 export const CONF = new Map(CONFS.map((c) => [c.id, c]));
 export const DATA_SEASON = file.season;

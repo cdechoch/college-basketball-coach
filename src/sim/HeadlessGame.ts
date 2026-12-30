@@ -103,7 +103,7 @@ function pickOther(w: Float64Array, skip: number): number {
 }
 
 /** Mid-game state, so a live 3D game can be finished headlessly from where it stands. */
-export interface ResumeState { half: number; clock: number; score: [number, number]; fouls: [number, number]; offense: 0 | 1 }
+export interface ResumeState { half: number; clock: number; score: [number, number]; fouls: [number, number]; offense: 0 | 1; /** Stop at halftime. */ toHalf?: boolean }
 
 /**
  * Plays one game. `home` gets a small shooting and whistle edge unless `neutral`.
@@ -196,6 +196,7 @@ export function playGame(home: SimTeam, away: SimTeam, seed: number, neutral = f
       if (elapsed - tv > 235) { dead = true; tv = elapsed; for (let k = 0; k < 2; k++) for (let i = 0; i < T[k].n; i++) T[k].stamina[i] = Math.min(1, T[k].stamina[i] + 0.09); }
       if (dead || T[0].stamina[T[0].on[0]] < 0.4) subs();
     }
+    if (half === 1 && resume?.toHalf) break;
     if (half === 1) { half = 2; clock = RULES.halfSec; tf[0] = tf[1] = 0; o = 1 - first; for (let k = 0; k < 2; k++) for (let i = 0; i < T[k].n; i++) T[k].stamina[i] = Math.min(1, T[k].stamina[i] + 0.5); subs(); }
     else if (score[0] === score[1]) { half++; ot++; clock = RULES.otSec; o = rnd() < 0.5 ? 0 : 1; }
     else break;

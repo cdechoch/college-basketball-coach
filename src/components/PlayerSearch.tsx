@@ -1,0 +1,26 @@
+/** Find any player in the career: every Division I roster, the portal and the recruiting classes. */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Search } from 'lucide-react';
+import { CONFS } from '../data/loader';
+import { POSITIONS, STAT, type Pos } from '../data/types';
+import { useGame } from '../career/store';
+import { per, reb } from '../career/league';
+import { SORTS, findPlayers, playerIndex, type Group, type SortKey } from '../career/playerSearch';
+import { Button, Empty, Mark, Modal, Stars, cx, heightText, yearText } from './ui';
+import { setUi } from './control';
+
+const GROUPS: [Group, string][] = [['all', 'Everyone'], ['college', 'College players'], ['mine', 'My team'], ['portal', 'Transfer portal'], ['recruits', 'Recruits']];
+export function PlayerSearch({ focus }: { focus?: boolean }) {
+  const s = useGame(); const [q, setQ] = useState(''); const [group, setGroup] = useState<Group>('all'); const [pos, setPos] = useState<Pos | ''>(''); const [conf, setConf] = useState(''); const [sort, setSort] = useState<SortKey>('best'); const [n, setN] = useState(30); const input = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (!focus) return; const t = setTimeout(() => input.current?.focus(), 30); return () => clearTimeout(t); }, [focus]);
+  const index = useMemo(() => playerIndex(s), [s, s.day, s.phase, s.season, s.off?.portal.length, Object.keys(s.signed).length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const list = useMemo(() => findPlayers(s, index, { q, group, pos, conf, sort }), [s, index, q, group, pos, conf, sort]); useEffect(() => setN(30), [q, group, pos, conf, sort]);
+  const open = (i: number) => { const x = list[i]; if (x) setUi(x.r ? { recruit: x.id } : { player: x.id }); };
+  return <div><div className={cx('p-3 grid grid-cols-2 sm:grid-cols-4 gap-2 border-b border-line bg-panel', focus ? 'sticky top-0 z-[2]' : 'rounded-t-xl')}><label className="relative col-span-2 sm:col-span-4"><Search size={16} strokeWidth={1.5} className="absolute left-3 top-3 text-mute" /><input ref={input} type="search" enterKeyHint="search" autoComplete="off" spellCheck={false} className="field pl-9! text-base sm:text-sm" aria-label="Player name or school" placeholder="Player name or school" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); open(0); } }} /></label>
+    <select aria-label="Who to search" className="field" value={group} onChange={(e) => setGroup(e.target.value as Group)}>{GROUPS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select><select aria-label="Position" className="field" value={pos} onChange={(e) => setPos(e.target.value as Pos)}><option value="">All positions</option>{POSITIONS.map((p) => <option key={p}>{p}</option>)}</select><select aria-label="League" className="field" value={conf} disabled={group === 'recruits' || group === 'mine'} onChange={(e) => setConf(e.target.value)}><option value="">All leagues</option>{CONFS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select><select aria-label="Sort" className="field" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+    <p role="status" className="px-4 pt-3 text-ink2 text-[13px] num">{list.length.toLocaleString('en-US')} {list.length === 1 ? 'player' : 'players'}</p>
+    {list.length ? <ul className="divide-y divide-line">{list.slice(0, n).map((x, i) => { const p = x.p; const mine = x.tid === s.uid && !x.portal; return <li key={`${x.r ? 'r' : 'p'}${x.id}`}><button onClick={() => open(i)} className={cx('w-full text-left flex items-center gap-3 px-4 py-2.5 hover:bg-raise', mine && 'bg-[color-mix(in_srgb,var(--accent)_9%,var(--panel))]')}>{x.tid >= 0 ? <Mark id={x.tid} /> : <span className="w-[30px] shrink-0" />}<span className="flex-1 min-w-0"><span className="font-medium block truncate">{x.name}</span><span className="text-ink2 text-[13px] block truncate">{x.r ? <>{x.r.pos}, {heightText(x.r.ht)}. {x.where}</> : <>{p!.pos}, {yearText(p!)}, {heightText(p!.ht)}. {x.where}</>}</span></span>
+      {x.r ? <span className="text-right shrink-0"><Stars n={x.r.stars} /><span className="block text-ink2 text-[13px] num">{x.ovr == null ? `No. ${x.r.rank}` : `${x.ovr} overall`}</span></span> : <><span className="hidden sm:grid grid-cols-3 gap-4 text-right num text-[13px] text-ink2">{p!.st[STAT.GP] > 0 && ([['pts', per(p!, STAT.PTS)], ['reb', reb(p!)], ['ast', per(p!, STAT.AST)]] as [string, number][]).map(([l, v]) => <span key={l} className="w-14 whitespace-nowrap"><span className="text-ink">{v.toFixed(1)}</span> {l}</span>)}</span><span className="text-right num shrink-0 w-14"><span className="font-medium text-base block leading-5">{p!.ovr}</span><span className="text-mute text-[12px]">overall</span></span></>}</button></li>; })}</ul> : <Empty>{q ? `Nobody matches "${q}". Players who left college are not listed.` : 'Nobody fits those filters.'}</Empty>}
+    {list.length > n && <div className="p-3 border-t border-line text-center"><Button onClick={() => setN(n + 60)}>Show more</Button></div>}</div>;
+}
+export function PlayerSearchModal() { return <Modal wide flush title="Find a player" onClose={() => setUi({ find: false })}><PlayerSearch focus /></Modal>; }

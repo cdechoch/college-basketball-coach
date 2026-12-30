@@ -22,4 +22,14 @@ describe('live 3D simulation', () => {
     console.log(`aim: ${agree}/${planned} planned makes dropped, ${lucky}/${miss} planned misses rattled in`); expect(agree / planned).toBeGreaterThan(0.97); expect(lucky / miss).toBeLessThan(0.06);
     console.log('zones', Object.entries(zone).map(([k, v]) => `${k} ${v[1]} (${(v[0] / v[1]).toFixed(3)})`).join(', '), 'time in state', Object.entries(st).map(([k, v]) => `${k}:${(v / N).toFixed(0)}`).join(' '));
   }, 600000);
+  it('jumps to halftime from any point of the first half, then plays a normal second half', async () => {
+    await initPhysics(); const jumps = [0, 40, 3000, 12000, 26000];
+    for (let g = 0; g < jumps.length; g++) {
+      const sim = new FullBasketballSim(live(g * 31 + 3), live(g * 31 + 150), { seed: g * 19 + 2, neutral: g % 2 === 0, halfSec: g % 2 ? 300 : 1200 }); const at = g % 2 ? jumps[g] / 4 : jumps[g]; let n = 0; while (n++ < at) sim.step(); const before = [...sim.score]; sim.events.length = 0; const plays: string[] = []; const drain = () => { for (const p of sim.plays) plays.push(p.type); sim.plays.length = 0; }; drain(); const pts = () => { const v = [0, 0]; for (let i = 0; i < 30; i++) v[i < 15 ? 0 : 1] += sim.box[i * STAT_N + 3]; return v; };
+      expect(sim.half).toBe(1); expect(sim.halfFast()).toBe(true); drain(); expect(plays).toContain('HALF'); expect([sim.half, sim.clock, sim.over]).toEqual([1, 0, false]); expect(sim.halfFast()).toBe(false); expect(pts()).toEqual(sim.score); expect(sim.score[0]).toBeGreaterThanOrEqual(before[0]); expect(sim.score[1]).toBeGreaterThanOrEqual(before[1]); expect(sim.score[0] + sim.score[1]).toBeGreaterThan(35); expect(sim.score[0] + sim.score[1]).toBeLessThan(130);
+      const sec = (side: number) => Array.from(sim.teams[side].team.sec).reduce((a, b) => a + b, 0) / 5; for (const k of [0, 1]) expect(Math.abs(sec(k) - (g % 2 ? 300 : 1200))).toBeLessThan(12); for (const k of [0, 1]) for (let i = 0; i < 5; i++) expect(sim.slots[k * 5 + i].idx).toBe(sim.teams[k].team.on[i]); const half = [...sim.score];
+      if (g === 4) { sim.finishFast(); expect(sim.over).toBe(true); } else { n = 0; while (sim.half === 1 && n++ < 2000) sim.step(); expect(sim.half).toBe(2); expect(sim.fouls).toEqual([0, 0]); n = 0; while (!sim.over && n++ < 400000) { sim.step(); sim.events.length = 0; } expect(sim.over).toBe(true); }
+      expect(pts()).toEqual(sim.score); expect(sim.score[0] + sim.score[1] - half[0] - half[1]).toBeGreaterThan(g % 2 ? 8 : 35); const min = [0, 0]; for (let i = 0; i < 30; i++) { min[i < 15 ? 0 : 1] += sim.box[i * STAT_N + 2] / 60; } for (const m of min) { expect(m).toBeGreaterThan(195 + sim.ot * 25); expect(m).toBeLessThan(205 + sim.ot * 25); } sim.dispose();
+    }
+  }, 600000);
 });
