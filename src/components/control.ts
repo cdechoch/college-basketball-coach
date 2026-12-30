@@ -6,12 +6,12 @@ import { selectionDay } from '../career/calendar';
 import type { Game } from '../career/types';
 
 export type Route = 'office' | 'team' | 'recruiting' | 'schedule' | 'news' | 'social' | 'national' | 'bracket' | 'program' | 'offseason' | 'settings';
-interface Ui { route: Route; sub: string; busy: string; toast: string; theme: 'auto' | 'light' | 'dark'; result: Game | null; show: 'pre' | 'mid' | 'selection' | null; live: Game | 'camp' | null; player: number | null; recruit: number | null; box: Game | null; ask: { text: string; yes: string; done: (v: boolean) => void } | null }
+interface Ui { route: Route; sub: string; busy: string; toast: string; theme: 'auto' | 'light' | 'dark'; result: Game | null; show: 'pre' | 'mid' | 'selection' | null; live: Game | 'camp' | null; player: number | null; recruit: number | null; find: boolean; box: Game | null; ask: { text: string; yes: string; done: (v: boolean) => void } | null }
 const read = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
-let ui: Ui = { route: 'office', sub: '', busy: '', toast: '', theme: (read('cbb.theme') as Ui['theme']) ?? 'auto', result: null, show: null, live: null, player: null, recruit: null, box: null, ask: null };
+let ui: Ui = { route: 'office', sub: '', busy: '', toast: '', theme: (read('cbb.theme') as Ui['theme']) ?? 'auto', result: null, show: null, live: null, player: null, recruit: null, find: false, box: null, ask: null };
 const subs = new Set<() => void>(); export const setUi = (p: Partial<Ui>) => { ui = { ...ui, ...p }; subs.forEach((f) => f()); };
 export const useUi = () => useSyncExternalStore((f) => { subs.add(f); return () => subs.delete(f); }, () => ui); export const getUi = () => ui;
-export function go(route: Route, sub = '') { setUi({ route, sub, player: null, recruit: null, box: null }); window.scrollTo({ top: 0 }); }
+export function go(route: Route, sub = '') { setUi({ route, sub, player: null, recruit: null, find: false, box: null }); window.scrollTo({ top: 0 }); }
 /** In-app confirmation. Browser dialogs are blocked in some embeds. */
 export const confirmIt = (text: string, yes: string) => new Promise<boolean>((done) => setUi({ ask: { text, yes, done: (v) => { setUi({ ask: null }); done(v); } } }));
 let tt: ReturnType<typeof setTimeout>; export function toast(t: string) { setUi({ toast: t }); clearTimeout(tt); tt = setTimeout(() => setUi({ toast: '' }), 3600); }
