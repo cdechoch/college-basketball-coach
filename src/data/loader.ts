@@ -21,10 +21,13 @@ const KEY_R = 'cbb.import.rosters', KEY_P = 'cbb.import.recruits';
 const read = (k: string) => { try { return JSON.parse(localStorage.getItem(k) ?? 'null'); } catch { return null; } };
 const write = (k: string, v: unknown) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 
-export async function loadRosters(real: boolean, seed: number): Promise<RosterRow[][]> {
-  if (!real) return TEAMS.map((t) => generateRoster(t, seed));
+/** Names of everyone on the rosters a new career would use. */
+export async function rosterNames(): Promise<string[]> { const base = ((await import('./rosters.json')).default as unknown as RostersFile).rosters; const mine = read(KEY_R) as Record<string, RosterRow[]> | null; return TEAMS.flatMap((t) => (mine?.[t.id] ?? base[t.id] ?? []).map((r) => r[0])); }
+/** `name` gives invented players a name by school and roster spot. */
+export async function loadRosters(real: boolean, seed: number, name?: (tid: number, i: number) => string): Promise<RosterRow[][]> {
+  const made = (t: TeamInfo) => generateRoster(t, seed, name && ((i) => name(t.id, i))); if (!real) return TEAMS.map(made);
   const base = ((await import('./rosters.json')).default as unknown as RostersFile).rosters; const mine = read(KEY_R) as Record<string, RosterRow[]> | null;
-  return TEAMS.map((t) => { const r = mine?.[t.id] ?? base[t.id] ?? []; return r.length >= 8 ? r : [...r, ...generateRoster(t, seed).slice(0, 13 - r.length)]; });
+  return TEAMS.map((t) => { const r = mine?.[t.id] ?? base[t.id] ?? []; return r.length >= 8 ? r : [...r, ...made(t).slice(0, 13 - r.length)]; });
 }
 export async function loadSeason(): Promise<SeasonFile> { return (await import('./season.json')).default as unknown as SeasonFile; }
 export async function loadRecruits(): Promise<RecruitRow[]> { const base = ((await import('./recruits.json')).default as unknown as { recruits: RecruitRow[] }).recruits; return (read(KEY_P) as RecruitRow[] | null) ?? base; }
