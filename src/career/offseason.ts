@@ -11,6 +11,9 @@ import { MAX_PORTAL, buildBudget, invalidateTiers, isPoached, portalAsk, portalS
 import { classOf, nationalSignings, recruit, staffAvg } from './recruiting';
 import { mail } from './mail';
 import { autoDepth } from './roster';
+import { packTotals, teamAdvanced } from './advanced';
+import { maybeAlum } from './coaches';
+import { freshName } from './names';
 import { careerDay } from './injuries';
 import { isReal, lastName, media, playerPost, post, story } from './media';
 import { intlFull, isIntl, landed, ruling } from './transfers';
@@ -39,13 +42,13 @@ function oddExit(s: GameState, p: Player, ppg: number, rng: Rng): LeaveWhy | nul
 export function departures(s: GameState) {
   const off = (s.off = emptyOff()); const max = maxYears(s); const rng = new Rng(hashSeed(s.seed, 'leave', s.season));
   s.teams.forEach((t, tid) => {
-    const mine = tid === s.uid; const keep: Player[] = [];
+    const mine = tid === s.uid; const keep: Player[] = []; const adv = teamAdvanced(s, tid); const later = new Rng(hashSeed(s.seed, 'alum', s.season, tid));
     for (const p of t.roster) {
-      const gp = p.st[STAT.GP]; if (gp) p.hist.push([s.season, tid, gp, +per(p, STAT.PTS).toFixed(1), +reb(p).toFixed(1), +per(p, STAT.AST).toFixed(1), p.ovr]);
-      const out = (why: OffState['leaving'][number]['why']) => { if (mine) off.leaving.push({ pid: p.id, name: p.name, ovr: p.ovr, why }); };
+      const gp = p.st[STAT.GP]; if (gp) p.hist.push([s.season, tid, gp, +per(p, STAT.PTS).toFixed(1), +reb(p).toFixed(1), +per(p, STAT.AST).toFixed(1), p.ovr, packTotals(p.st), Math.round((adv.get(p.id)?.bpm ?? 0) * 10)]);
+      const out = (why: OffState['leaving'][number]['why']) => { maybeAlum(s, p, tid, why, later); if (mine) off.leaving.push({ pid: p.id, name: p.name, ovr: p.ovr, why }); };
       const ppg = per(p, STAT.PTS); const tell = (why: LeaveWhy) => { if (p.ovr >= 80 || mine || why === 'sport' || why === 'injury') off.national!.push({ name: p.name, tid, ovr: p.ovr, yr: p.yr, why }); };
       if (p.yr >= max && p.rs !== 1) { out('graduated'); continue; }
-      const lock = s.rules.earlyDraft && p.ovr >= DRAFT_LOCK && !p.inj?.career; const odd = lock ? null : oddExit(s, p, ppg, rng); if (odd) { out(odd); tell(odd); if (odd !== 'injury' && (mine || p.ovr >= 80 || odd === 'sport')) story(s, 'leaving', { player: p.name, team: TEAMS[tid].name, why: rng.pick(WHY_STORY[odd] ?? ['He is moving on']) }, [tid], 'league', mine); continue; }
+      const lock = s.rules.earlyDraft && p.ovr >= DRAFT_LOCK && !p.inj?.career; const odd = lock ? null : oddExit(s, p, ppg, rng); if (odd) { out(odd); tell(odd); if (odd !== 'injury' && (mine || p.ovr >= 80 || odd === 'sport')) story(s, 'leaving', { player: p.name, last: lastName(p.name), team: TEAMS[tid].name, why: rng.pick(WHY_STORY[odd] ?? ['He is moving on']) }, [tid], 'league', mine); continue; }
       if (s.rules.earlyDraft) { const o = draftOdds(p, ppg); const u = rng.next(); if (u < o) { out('draft'); tell('draft'); off.news.push(FLAVOR_NBA(p)); if (mine || p.ovr >= 87) { story(s, 'draft', { player: p.name, team: TEAMS[tid].name, pos: p.pos, n: ppg.toFixed(1) }, [tid], 'draft', mine); if (mine) playerPost(s, 'player.draft', tid, p); } continue; } if (o >= 0.35 && (mine || p.ovr >= 86)) story(s, 'back', { player: p.name, team: TEAMS[tid].name }, [tid], 'draft', mine); }
       const promised = p.stars >= 4 || p.ovr >= 75; if (s.rules.dealbreaker && promised && p.rs !== 1 && p.sit == null && !p.inj && gp >= 8 && mpg(p) < 12 && (ruling(s, p, tid).free || rng.chance(0.35))) { out('minutes'); toPortal(s, p, tid, rng); continue; }
       keep.push(p);
@@ -105,7 +108,7 @@ function openPortal(s: GameState, rng: Rng) {
 }
 /** Turns a signed recruit into a roster player. The real potential grade can miss by one letter. */
 export function enroll(s: GameState, r: Recruit, rng: Rng): Player {
-  const roll = rng.next(); const pot = clamp(r.pot + (roll < 0.2 ? -1 : roll > 0.82 ? 1 : 0), 0, 4); return { id: s.nextId++, name: r.name, pos: r.pos, num: -1, ht: r.ht, wt: r.wt, yr: r.yr, rs: 0, home: r.home, r: r.r.slice(), ovr: ovrOf(r.r, r.pos), pot, stars: r.stars, joined: s.season + 1, via: r.kind, floor: 0, st: new Array(STAT_N).fill(0), hist: [], drill: 0, ...(r.real ? { real: 1 as const } : {}) };
+  const roll = rng.next(); const pot = clamp(r.pot + (roll < 0.2 ? -1 : roll > 0.82 ? 1 : 0), 0, 4); return { id: s.nextId++, name: r.name, pos: r.pos, num: -1, ht: r.ht, wt: r.wt, yr: r.yr, rs: 0, home: r.home, r: r.r.slice(), ovr: ovrOf(r.r, r.pos), pot, stars: r.stars, joined: s.season + 1, via: r.kind, floor: 0, st: new Array(STAT_N).fill(0), hist: [], drill: 0, ...(r.real ? { real: 1 as const } : {}), ...(r.kin ? { kin: r.kin } : {}) };
 }
 export const scholarshipsUsed = (s: GameState) => s.teams[s.uid].roster.length + s.commits.filter((c) => c.season === s.season).length;
 export const portalSpend = (s: GameState) => s.off!.portal.filter((x) => x.offer != null && x.to == null).reduce((a, x) => a + Math.round((x.ask * x.offer!) / 100), 0);
@@ -140,7 +143,7 @@ export function rollover(s: GameState) {
     for (const r of byTeam.get(tid) ?? []) { const p = enroll(s, r, rng); const b = s.board[r.id]; if (tid === s.uid && b?.offer != null && b.offer > 100) p.floor = s.commits.find((c) => c.id === r.id)?.cost ?? 0; t.roster.push(p); }
     if (t.roster.length > 13) { t.roster.sort((a, b) => b.ovr + b.pot * 1.5 - (a.ovr + a.pot * 1.5)); t.roster.length = 13; }
     const mean = t.roster.length ? teamStrength(t) : 40 + t.prestige * 0.3;
-    while (t.roster.length < 13) { const counts = POSITIONS.map((p) => t.roster.filter((x) => x.pos === p).length); const pos = POSITIONS[counts.indexOf(Math.min(...counts))]; const m = makePlayer(rng, pos, clamp(Math.min(mean - 9, 44 + t.prestige * 0.22) + rng.norm() * 2, 42, 66)); t.roster.push({ id: s.nextId++, name: m.name, pos, num: -1, ht: m.ht, wt: m.wt, yr: rng.int(1, 2), rs: 0, home: m.home, r: m.r, ovr: ovrOf(m.r, pos), pot: rollPot(rng), stars: 1, joined: s.season + 1, via: 'WALK', floor: 0, st: new Array(STAT_N).fill(0), hist: [], drill: 0 }); }
+    while (t.roster.length < 13) { const counts = POSITIONS.map((p) => t.roster.filter((x) => x.pos === p).length); const pos = POSITIONS[counts.indexOf(Math.min(...counts))]; const m = makePlayer(rng, pos, clamp(Math.min(mean - 9, 44 + t.prestige * 0.22) + rng.norm() * 2, 42, 66)); t.roster.push({ id: s.nextId++, name: freshName(s), pos, num: -1, ht: m.ht, wt: m.wt, yr: rng.int(1, 2), rs: 0, home: m.home, r: m.r, ovr: ovrOf(m.r, pos), pot: rollPot(rng), stars: 1, joined: s.season + 1, via: 'WALK', floor: 0, st: new Array(STAT_N).fill(0), hist: [], drill: 0 }); }
     const used = new Set(t.roster.filter((p) => p.num >= 0).map((p) => p.num)); for (const p of t.roster) { p.st = new Array(STAT_N).fill(0); p.drill = 0; if (p.sit != null && p.sit <= s.season) delete p.sit; if (p.num < 0) { let n = 0; do n = rng.int(0, 55); while (used.has(n) || n % 10 > 5); p.num = n; used.add(n); } if (tid !== s.uid) { delete p.spot; delete p.min; } }
     Object.assign(t, { w: 0, l: 0, cw: 0, cl: 0, streak: 0, quad: [[0, 0], [0, 0], [0, 0], [0, 0]], bx: freshBox() });
   });

@@ -3,6 +3,7 @@ import { BASE, HEIGHT, WEIGHT, fitOvr } from '../sim/ratings';
 import { CITIES, FIRST, INTL, LAST, TAKEN } from './names';
 import { POSITIONS, type Pos, type RecruitRow, type RosterRow, type TeamInfo } from './types';
 
+/** The original short-list name maker. New careers use the no-repeat book in career/names.ts; this keeps older careers' recruits as they were. */
 export function personName(rng: Rng): string { let n = ''; do n = `${rng.pick(FIRST)} ${rng.pick(LAST)}`; while (TAKEN.has(n)); return `${n}${rng.chance(0.045) ? rng.pick([' Jr.', ' III', ' II']) : ''}`; }
 export function hometown(rng: Rng): string { const c = rng.weighted(CITIES, (x) => x[2]); return `${c[0]}, ${c[1]}`; }
 
@@ -28,13 +29,13 @@ export function rollPot(rng: Rng, lean = 0): number { const x = rng.next() * 100
 
 const SHAPE: Pos[] = ['PG', 'PG', 'SG', 'SG', 'SG', 'SF', 'SF', 'SF', 'PF', 'PF', 'PF', 'C', 'C'];
 /** Deterministic 13-man roster scaled to the program's strength rating. Same seed, same players. */
-export function generateRoster(team: TeamInfo, seed: number): RosterRow[] {
+export function generateRoster(team: TeamInfo, seed: number, name?: (i: number) => string): RosterRow[] {
   const rng = new Rng(hashSeed(seed, 'roster', team.id)); const mean = 67.5 + (team.rating * 0.6 + (team.prestige - 50) * 0.16) * 0.55; const nums = new Set<number>();
   const slots = rng.shuffle([5.5, 4, 3, 2, 1, 0, -1, -2.5, -4, -5.5, -7, -8, -9]);
   return SHAPE.map((pos, i) => {
     const p = makePlayer(rng, pos, clamp(mean + slots[i] + rng.norm() * 1.5, 44, 93)); const senior = slots[i] > 0 ? 0.35 : 0.15; const yr = rng.chance(senior) ? 4 : rng.int(1, 3 + (rng.chance(0.4) ? 1 : 0));
     let n = 0; do n = rng.int(0, 55); while (nums.has(n) || n % 10 > 5); nums.add(n);
-    return [p.name, pos, n, p.ht, p.wt, yr, p.home, p.r.map((x) => String(Math.min(99, x)).padStart(2, '0')).join(''), rollPot(rng), 0];
+    return [name?.(i) ?? p.name, pos, n, p.ht, p.wt, yr, p.home, p.r.map((x) => String(Math.min(99, x)).padStart(2, '0')).join(''), rollPot(rng), 0];
   });
 }
 
@@ -48,12 +49,23 @@ export interface Recruit {
   /** What moves him, 0 to 1 each. */
   wants: { prestige: number; home: number; minutes: number };
   real?: 1; committed?: string;
+  /** His father, when the father played or coached. */
+  kin?: Kin;
 }
+/** A family tie. `t` is the father's school, `r` what he did there, `y` the seasons (ending years). `id` points at a coach in this career. */
+export interface Kin { n: string; t: number; r: 'player' | 'coach'; y: [number, number]; id?: number }
+/** A child born to someone in this career, waiting for his recruiting class. */
+export interface Son { cls: number; name: string; kin: Kin; stars: number; home: string }
+/** What a career hands the class generator so no name comes up twice. */
+export interface ClassBook { at(i: number): string; world(i: number): { name: string; home: string }; sons: Son[]; school(rng: Rng, state: string): number }
+const base = (n: string) => n.replace(/\s+(Jr\.|Sr\.|II|III|IV|V)$/, '');
+/** John Hale, John Hale Jr., John Hale III, John Hale IV. */
+export function heir(father: string): string { const s = father.slice(base(father).length).trim(); return `${base(father)} ${({ '': 'Jr.', 'Sr.': 'Jr.', II: 'III', 'Jr.': 'III', III: 'IV', IV: 'V' } as Record<string, string>)[s] ?? 'Jr.'}`; }
 export const CLASS_SIZE = 820; export const JUCO_SIZE = 110; export const INTL_SIZE = 70;
 const POS_W: [Pos, number][] = [['PG', 20], ['SG', 24], ['SF', 22], ['PF', 19], ['C', 15]];
 
 /** One graduating class: high school seniors, plus the JUCO and international pools that open late. */
-export function generateClass(cls: number, seed: number, real: RecruitRow[] = []): Recruit[] {
+export function generateClass(cls: number, seed: number, real: RecruitRow[] = [], book?: ClassBook): Recruit[] {
   const rng = new Rng(hashSeed(seed, 'class', cls)); const out: Recruit[] = [];
   const wants = () => ({ prestige: rng.next(), home: rng.next(), minutes: rng.next() });
   for (let i = 0; i < CLASS_SIZE; i++) {
@@ -65,12 +77,24 @@ export function generateClass(cls: number, seed: number, real: RecruitRow[] = []
   }
   for (let i = 0; i < JUCO_SIZE; i++) { const stars = i < 14 ? 4 : i < 60 ? 3 : 2; const ovr = (stars === 4 ? 75 : stars === 3 ? 69 : 63) + rng.norm() * 2; const p = makePlayer(rng, rng.weighted(POS_W, (x) => x[1])[0], ovr); out.push({ id: cls * 10000 + 2000 + i, cls, kind: 'JUCO', ...p, stars, rank: i + 1, ovr: Math.round(ovr), pot: Math.max(0, rollPot(rng) - 1), yr: rng.chance(0.55) ? 3 : 2, wants: wants() }); }
   for (let i = 0; i < INTL_SIZE; i++) { const stars = i < 6 ? 5 : i < 22 ? 4 : i < 48 ? 3 : 2; const ovr = [0, 0, 62, 68, 74, 79][stars] + rng.norm() * 2.5; const p = makePlayer(rng, rng.weighted(POS_W, (x) => (x[0] === 'C' || x[0] === 'PF' ? x[1] * 1.6 : x[1]))[0], ovr, true); out.push({ id: cls * 10000 + 3000 + i, cls, kind: 'INT', ...p, stars, rank: i + 1, ovr: Math.round(ovr), pot: rollPot(rng, 0.4), yr: rng.chance(0.6) ? 1 : 2, wants: wants() }); }
+  if (book) nameClass(out, cls, seed, book);
   // Imported prospects take the slot nearest their ranking, keeping the class size constant.
   for (const row of real.filter((x) => x.class === cls)) {
     const from = [0, 640, 340, 120, 26, 0][row.stars]; let i = clamp((row.rank ?? from + 1) - 1, 0, CLASS_SIZE - 1); while (i < CLASS_SIZE - 1 && out[i].real) i++;
-    const o = out[i]; o.name = row.name; o.pos = row.pos; o.home = row.home; o.stars = row.stars; o.real = 1; o.ht = row.ht ?? o.ht; o.wt = row.wt ?? o.wt; o.committed = row.committed;
+    const o = out[i]; o.name = row.name; o.pos = row.pos; o.home = row.home; o.stars = row.stars; o.real = 1; o.ht = row.ht ?? o.ht; o.wt = row.wt ?? o.wt; o.committed = row.committed; delete o.kin;
     if (row.rating) o.ovr = row.rating; o.r = fitOvr(BASE[row.pos].map((b) => b + rng.norm() * 5), row.pos, o.ovr); if (row.pot) o.pot = 'FDCBA'.indexOf(row.pot);
   }
   return out;
+}
+/** Unique names for everyone in the class, then a handful of sons: first the children of people from this career, then of players and coaches from before it. */
+function nameClass(out: Recruit[], cls: number, seed: number, book: ClassBook) {
+  const at = (cls - 2026) * 1000; out.forEach((r, i) => { if (r.kind === 'INT') Object.assign(r, book.world((cls - 2026) * INTL_SIZE + (r.id % 10000) - 3000)); else r.name = book.at(at + i); });
+  const rng = new Rng(hashSeed(seed, 'kin', cls)); const from = [0, 640, 340, 120, 26, 0], to = [0, CLASS_SIZE, 640, 340, 120, 26]; const free = (stars: number) => { for (let k = 0; k < 40; k++) { const r = out[rng.int(from[stars], to[stars] - 1)]; if (!r.kin) return r; } return undefined; };
+  const born = book.sons.filter((x) => x.cls === cls); for (const x of born) { const r = free(x.stars); if (r) { r.name = x.name; r.kin = x.kin; r.home = x.home || r.home; } }
+  // Fathers from before the career are invented people, so there are fewer of them as the career's own players grow old enough to have sons.
+  for (let n = Math.max(2, rng.int(7, 11) - born.length); n > 0; n--) {
+    const r = free(rng.weighted([1, 2, 3, 4, 5], (k) => [0, 3, 4, 4, 2.2, 0.8][k])); if (!r) continue; const st = r.home.slice(r.home.lastIndexOf(', ') + 2); const u = rng.next(); const [dad, son] = u < 0.62 ? ['', 'Jr.'] : u < 0.9 ? [' Jr.', 'III'] : [' III', 'IV'];
+    const role = rng.chance(0.78) ? 'player' : 'coach'; const end = role === 'player' ? cls - 18 - rng.int(2, 12) : cls - rng.int(0, 9); const kin: Kin = { n: r.name + dad, t: book.school(rng, st), r: role, y: [end - (role === 'player' ? rng.int(1, 3) : rng.int(3, 14)), end] }; r.name = `${r.name} ${son}`; r.kin = kin;
+  }
 }
 export const posIndex = (p: Pos) => POSITIONS.indexOf(p);

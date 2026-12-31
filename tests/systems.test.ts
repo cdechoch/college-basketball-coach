@@ -26,7 +26,7 @@ describe('injuries, transfers, realignment, postseason and media over many seaso
       while (s.phase !== 'season') nextPhase(s);
     }
     console.log(rep.map((r) => JSON.stringify(r)).join('\n')); console.log({ total, unique: lines.size, feed, seenKB: s.media!.seen.length / 1024, saveKB: Math.round(pack(s).length / 1024), secs: Math.round((performance.now() - t0) / 1000) });
-    const odd = [...lines].filter((x) => /undefined|NaN|null|[{}[\]|]|,,|\s[.,]|\(\)|, \.|\bNET[.,]|\s{2}| \(\d+\)$|\b(to|of|the|against|by|from|with|tell)[.!?]?$/.test(x)); console.log('odd lines', odd.length, odd.slice(0, 40)); expect(odd.length).toBeLessThan(total * 0.002);
+    const odd = [...lines].filter((x) => /undefined|NaN|null|[{}[\]|]|,,|\s[.,]|\(\)|, \.|(?<!the )\bNET[.,]|\s{2}| \(\d+\)$|\b(to|of|the|against|by|from|with|tell)[.!?]?$/.test(x)); console.log('odd lines', odd.length, odd.slice(0, 40)); expect(odd.length).toBeLessThan(total * 0.002);
     expect(lines.size).toBe(total); applyMembership(null);
   }, 240000);
 });

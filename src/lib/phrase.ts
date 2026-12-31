@@ -19,7 +19,7 @@ function compile(src: string): Template {
   const from = Math.max(1, Math.floor(n * 0.6180339)); let step = from; for (let i = 0; i < Math.min(n, 5000); i++) { const st = (from + i) % n || 1; if (gcd(st, n) === 1 && moves(st)) { step = st; break; } } while (gcd(step, n) !== 1) step++;
   return { id: hashSeed(src).toString(36), parts, n, step };
 }
-const fill = (s: string, v: Vars) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? '')).replace(/\s+([.,!?])/g, '$1').replace(/([!?])\.(?!\.)/g, '$1').replace(/([!?])\1*,/g, '$1').replace(/\s{2,}/g, ' ').replace(/([!?]) ([a-z])/g, (_, a: string, b: string) => `${a} ${b.toUpperCase()}`).trim();
+const fill = (s: string, v: Vars) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? '')).replace(/\s+([.,!?])/g, '$1').replace(/([!?])\.(?!\.)/g, '$1').replace(/([!?])\1*,/g, '$1').replace(/\b[Tt]he Conference USA\b/g, 'Conference USA').replace(/\b(Jr|Sr)\.\./g, '$1.').replace(/\s{2,}/g, ' ').replace(/([!?]) ([a-z])/g, (_, a: string, b: string) => `${a} ${b.toUpperCase()}`).trim();
 const upper = (s: string) => s.replace(/^([^A-Za-z0-9]*)([a-z])/, (_, a, b) => a + b.toUpperCase());
 
 /** Remembers every published line as four characters, so a career's worth fits in a save. */

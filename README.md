@@ -1,6 +1,6 @@
 # College Basketball Coach: Legacy Simulator
 
-A Division I coaching career that runs entirely in the browser. 365 teams, 32 conferences, year-round recruiting, injuries and a medical staff, an NIL and portal economy, conference realignment, the 76-team tournament with the NIT and the Crown, and live 3D games with a voiced broadcast. No server needed. Careers save to `localStorage` and export as JSON.
+A Division I coaching career that runs entirely in the browser. 365 teams, 32 conferences, the real head coach at every school, year-round recruiting, injuries and a medical staff, an NIL and portal economy, conference realignment, the 76-team tournament with the NIT and the Crown, and live 3D games with a voiced broadcast. No server needed. Careers save to `localStorage` and export as JSON.
 
 ## Run it
 
@@ -85,6 +85,11 @@ src/
     league.ts                  records, NET, RPI, quadrants, poll
     teamStats.ts               season totals for and against, national ranks
     recruiting.ts  nil.ts  offseason.ts  coach.ts  roster.ts  tactics.ts
+    coaches.ts                 every bench in the country, records, hiring, former players
+    names.ts                   the name book that never repeats, and sons of former players
+    stories.ts  storyLines.ts  running storylines and the weekly radio show, and their text
+    advanced.ts                box plus-minus, shooting splits, season totals
+    look.ts                    what an invented person looks like
     calendar.ts  mail.ts  save.ts  store.ts  types.ts
   components/                  one file per screen, plus shared pieces in ui.tsx
 tests/
@@ -157,6 +162,16 @@ Arena photos and descriptions load from Wikipedia and Wikimedia Commons when you
 
 Where Wikipedia has no free photo, the game shows the school's own by linking to it on the school's site, credited underneath. Those photos are not copied into this repo and are not freely licensed. To take one out, delete its `photo` line.
 
+## Player and coach photos
+
+Invented players and coaches get a drawn portrait that stays with them from recruit to player to coach. Real people show their initials and school color until you add a photo. None are bundled, and the game never fetches any on its own.
+
+- **One at a time.** Open a player or coach page and use Add photo. Choose a file or paste an image link.
+- **A folder.** Settings, then Player and coach photos, then Choose a folder. Name each file after the person: `Tyran Stokes.jpg`, `Stokes_Tyran-2.jpg` and `TyranStokes.png` all work. If two people share a name, put the file in a folder named for the school.
+- **A list of links.** The same panel reads a CSV with `name,school,link` columns, or JSON such as `{"Tyran Stokes": "https://..."}`. "Download the name list" gives you a CSV of every real player and head coach in your career with the link column left blank.
+
+Photos stay in that browser. Do not add photos of real people to the repository.
+
 ## Data
 
 `npm run data:update` reads public parquet files from [sportsdataverse/hoopR-mbb-data](https://github.com/sportsdataverse/hoopR-mbb-data), which mirrors ESPN's men's college basketball data under CC BY 4.0. Keep the credit line if you publish the site.
@@ -164,7 +179,7 @@ Where Wikipedia has no free photo, the game shows the school's own by linking to
 - **Ratings** come from box scores: this season plus a lighter weight on last season, scaled to each team's margin-based strength.
 - **Potential** is not a real-world number. It is assigned from class year, performance and a fixed seed.
 - **Prestige** blends 13 seasons of margin-based strength with a small brand adjustment (`BRAND` in the script).
-- **Coaches** other than you are fictional.
+- **Head coaches** are real as of December 31, 2026. `src/data/coaches.json` has each man's record through 2025-26, first season at the school, age, hometown and alma mater, keyed by ESPN school id. `src/data/coach-history.json` has his seasons, jobs, playing career and honors, taken from Wikipedia (CC BY-SA 4.0) and linked from his page. The daily data update does not touch either file, so edit them when a job changes hands. Assistant coaches are invented.
 - `--season 2028` loads the next season once the feed has it. Schools keep the same internal id for good, so old saves still open.
 
 ### Rosters
@@ -201,6 +216,11 @@ Recruiting classes are generated. Real high school prospects are mostly minors, 
 - **Career-ending injuries.** About one a decade across Division I (`CAREER_ODDS` in `src/career/injuries.ts`).
 - **Team stats.** National, then Team stats, ranks all 365 teams in 26 categories. Team, then Rankings, shows where yours stands in the country and in its league. Rebounds and turnovers are the ones credited to players, so real-season numbers run a little under ESPN's team totals.
 - **Find a player.** Press `/`, or use "Find a player" in the menu, to search every roster, the transfer portal and four recruiting classes by name or school. It ignores accents and punctuation, takes names in any order, and allows one wrong letter. The same search is under National, then Players.
+- **Coaches.** National, then Coaches, lists every head coach with his school and career record, and can switch to assistants, former players, coaches between jobs and your own coaching tree. Each has a page with his seasons, jobs, honors and family. Team pages show the staff.
+- **Former players in coaching.** Players from your career can come back as assistants and then head coaches. They move up faster than other assistants, and their old school rates them well above an equal candidate. Anyone who played for you can be hired onto your staff. The odds are `maybeAlum`, `fit` and `seasoned` in `src/career/coaches.ts`.
+- **Names.** Generated players and coaches never share a name within a career. Each recruiting class has a few sons of former players and coaches (Jr., III or IV) who favor their father's school. Fathers are always invented people.
+- **Storylines.** About 30 kinds of running story follow what happens in your career: streaks, breakout years, award races, sons, homecomings, former players across the floor. The news, the social feed and The Late Shift, the Monday radio show under News, all draw from them. No line is published twice in a career.
+- **Player stats.** Roster and player pages switch between per game, shooting splits, totals and advanced numbers. Box plus-minus follows the published BPM 2.0 method: points per 100 possessions above an average player, scaled so a team's players add up to its schedule-adjusted margin. The average here is Division I. Seasons finished before version 2.5 have averages only.
 - **Injuries.** Nineteen types. The medical grade is mostly the head athletic trainer and partly the assistants. It sets how long players are out, how tight the estimate is and how much a serious injury takes away. Playing hurt lowers ability that night, risks something worse, and can cost speed and durability for good.
 - **Transfers.** Follows the Protect College Sports Act as reported in December 2026: one free transfer, then a year out for each one after it unless the player graduated or his head coach left. The game assumes the Act is signed on January 4, 2027. The Act's exceptions for a dropped sport and for safety cases are not simulated. From 2029-30 a roster may hold two international players.
 - **Realignment.** Leagues trade members each spring, and you can veto any move before it becomes official. Vetoing a move also cancels the replacements behind it, and keeps it off the table for five years. Your own school may get an invitation, and you decide.
@@ -217,15 +237,17 @@ Recruiting classes are generated. Real high school prospects are mostly minors, 
 - **Schedule.** The regular season caps at 32 games, the NCAA limit since 2026-27.
 - **Eligibility.** West Georgia can play in the NCAA Tournament from 2027-28, Mercyhurst and New Haven from 2028-29, West Florida from 2029-30. If one wins its league early, the bid passes to the next team.
 - **Redshirts.** On by default. The NCAA adopted a five-year model without redshirts in June 2026; turn on "Five years to play five" for a new career to use it.
-- **Saves.** Three slots, about 1 MB each.
+- **Saves.** Three slots, 1 to 2.5 MB each. When space runs short they are compressed to about a fifth of that.
 
 ## Before you make it public
 
-This is an unofficial fan project. School names are used to identify teams, and no official logos are included. The bundled rosters name real college athletes. The game never writes a post or quote for them; fans, teams and invented reporters talk about them instead. If you plan to share the site widely or earn money from it, check the name, image and likeness side first, or ship with "Real 2026-27 rosters" off.
+This is an unofficial fan project. School names are used to identify teams, and no official logos are included. The bundled rosters name real college athletes and head coaches. The game never writes a post or quote for them, and never invents relatives for them; fans, teams and invented reporters talk about them instead. If you plan to share the site widely or earn money from it, check the name, image and likeness side first, or ship with "Real 2026-27 rosters" off.
 
 ## Credits
 
 - Season data: sportsdataverse/hoopR-mbb-data, CC BY 4.0
 - Voices: Kokoro-82M, Apache 2.0, through kokoro-onnx and kokoro-js
 - Instruments: GeneralUser GS by S. Christian Collins
+- Coach records and histories: Wikipedia contributors, CC BY-SA 4.0
+- Box plus-minus method: Daniel Myers, Basketball Reference
 - Arena text and photos: Wikipedia and Wikimedia Commons contributors, licensed as shown in the game

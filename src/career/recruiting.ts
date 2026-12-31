@@ -8,12 +8,14 @@ import { Rng, clamp, hashSeed } from '../lib/rng';
 import { earlySigning, fmt, weekOf } from './calendar';
 import { forwardPool, promised, recruitAsk, wireAsk } from './nil';
 import { mail } from './mail';
+import { classBook } from './names';
+import { kinStory } from './stories';
 import { lastName, post, story } from './media';
 import type { BoardEntry, GameState } from './types';
 
 let real: RecruitRow[] = []; const memo = new Map<string, Recruit[]>();
 export const setRealRecruits = (r: RecruitRow[]) => { real = r; memo.clear(); };
-export function classOf(s: GameState, cls: number): Recruit[] { const k = `${s.seed}:${cls}`; let c = memo.get(k); if (!c) { c = generateClass(cls, s.seed, real); memo.set(k, c); if (memo.size > 14) memo.delete(memo.keys().next().value!); } return c; }
+export function classOf(s: GameState, cls: number): Recruit[] { const book = classBook(s, cls); const k = `${s.seed}:${cls}:${book ? `${s.names!.skip.length}.${book.sons.reduce((n, x) => n + (x.cls === cls ? 1 : 0), 0)}` : ''}`; let c = memo.get(k); if (!c) { c = generateClass(cls, s.seed, real, book); memo.set(k, c); if (memo.size > 14) memo.delete(memo.keys().next().value!); } return c; }
 export function recruit(s: GameState, id: number): Recruit { const c = classOf(s, Math.floor(id / 10000)); const k = id % 10000; return c.find((r) => r.id === id) ?? c[k]; }
 wireAsk((s, id, since) => recruitAsk(s, recruit(s, id), s.uid, since));
 
@@ -33,7 +35,7 @@ export function gap(s: GameState, r: Recruit, tid = s.uid): number { return s.te
 export function baseInterest(s: GameState, r: Recruit, tid = s.uid): number {
   const g = gap(s, r, tid); const near = closeness(stateOf(r.home), TEAMS[tid].state); const noise = (hashSeed(s.seed, r.id, tid) % 1000) / 1000 - 0.5;
   const need = s.teams[tid].roster.filter((p) => p.pos === r.pos && p.yr < 4 && p.ovr > r.ovr).length; const cha = tid === s.uid ? s.coach.attrs.charisma : s.teams[tid].coachRating;
-  return clamp(46 + g * (g > 0 ? 0.75 : 1.15) + near * (3 + r.wants.home * 6) + noise * 18 + (cha - 50) * 0.14 + (need ? -need * 2 * r.wants.minutes : 5 * r.wants.minutes) - yearsOut(s, r) * 3, 2, 82);
+  return clamp(46 + g * (g > 0 ? 0.75 : 1.15) + near * (3 + r.wants.home * 6) + noise * 18 + (cha - 50) * 0.14 + (r.kin?.t === tid ? 12 : 0) + (need ? -need * 2 * r.wants.minutes : 5 * r.wants.minutes) - yearsOut(s, r) * 3, 2, 82);
 }
 export function interestCap(s: GameState, r: Recruit): number { return clamp(100 + Math.min(0, gap(s, r) + 14) * 0.95 + closeness(stateOf(r.home), TEAMS[s.uid].state) * 3, 35, 100); }
 export const interestOf = (s: GameState, r: Recruit) => s.board[r.id]?.interest ?? baseInterest(s, r);
@@ -41,7 +43,7 @@ export const interestOf = (s: GameState, r: Recruit) => s.board[r.id]?.interest 
 /** Rival schools and how warm he is on each right now. */
 export function suitors(s: GameState, r: Recruit, n = 4): { tid: number; v: number }[] {
   const rng = new Rng(hashSeed(s.seed, 'suitors', r.id)); const st = stateOf(r.home); const want = WANT[r.stars]; const out: { tid: number; v: number }[] = []; const used = new Set([s.uid]);
-  const w = TEAMS.map((t) => { const d = s.teams[t.id].prestige - want; return Math.exp(-(d * d) / 180) * (1 + closeness(st, t.state) * 0.8) * (s.teams[t.id].prestige / 50); });
+  const w = TEAMS.map((t) => { const d = s.teams[t.id].prestige - want; return Math.exp(-(d * d) / 180) * (1 + closeness(st, t.state) * 0.8) * (s.teams[t.id].prestige / 50) * (r.kin?.t === t.id ? 6 : 1); });
   for (let k = 0; k < n; k++) { let sum = 0; for (let i = 0; i < w.length; i++) if (!used.has(i)) sum += w[i]; let x = rng.next() * sum, pick = 0; for (let i = 0; i < w.length; i++) { if (used.has(i)) continue; x -= w[i]; if (x <= 0) { pick = i; break; } } used.add(pick); const start = 48 + rng.next() * 18 - k * 5; const peak = 76 + rng.next() * 20 - k * 6; const yo = yearsOut(s, r); const prog = clamp(yo > 0 ? 0.25 - yo * 0.08 : s.phase === 'season' ? 0.45 + s.day / 45 : s.phase === 'camps' || s.phase === 'schedule' || s.phase === 'preseason' ? 0.42 : 1, 0, 1); out.push({ tid: pick, v: Math.round(start + (peak - start) * prog) }); }
   return out.sort((a, b) => b.v - a.v);
 }
@@ -112,7 +114,7 @@ export function commit(s: GameState, r: Recruit, cost: number) {
   post(s, 'team', 'team.signing', s.uid, v); post(s, 'fan', 'fan.commit', s.uid, v); if (!r.real) { const x = post(s, 'player', 'player.commit', s.uid, v, { id: r.id, name: r.name, num: -1 } as never); delete x.pid; }
 }
 /** Commitments worth a story: yours, and five-stars anywhere. */
-function headline(s: GameState, r: Recruit, tid: number) { if (r.kind !== 'HS' || (tid !== s.uid && r.rank > 12)) return; const o = suitors(s, r).find((x) => x.tid !== tid)?.tid ?? s.uid; story(s, 'commit', { stars: r.stars, pos: r.pos, player: r.name, team: TEAMS[tid].name, rk: r.rank, cls: r.cls, o: TEAMS[o].name }, [tid], 'recruiting', tid === s.uid); }
+function headline(s: GameState, r: Recruit, tid: number) { if (r.kin?.t === tid && (tid === s.uid || r.stars >= 4)) { kinStory(s, r, tid); if (tid !== s.uid) return; } if (r.kind !== 'HS' || (tid !== s.uid && r.rank > 12)) return; const o = suitors(s, r).find((x) => x.tid !== tid)?.tid ?? s.uid; story(s, 'commit', { stars: r.stars, pos: r.pos, player: r.name, team: TEAMS[tid].name, rk: r.rank, cls: r.cls, o: TEAMS[o].name }, [tid], 'recruiting', tid === s.uid); }
 
 /** Everything that happens Monday morning. */
 export function recruitingWeek(s: GameState) {

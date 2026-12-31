@@ -1,7 +1,9 @@
 import type { Pos, Tactics } from '../data/types';
+import type { Kin, Son } from '../data/generator';
+import type { NameState } from './names';
 
-/** [season, team, games, ppg, rpg, apg, overall] */
-export type HistRow = [number, number, number, number, number, number, number];
+/** [season, team, games, ppg, rpg, apg, overall, packed season totals, box plus-minus times ten]. Seasons finished before totals were kept end at overall. */
+export type HistRow = [number, number, number, number, number, number, number, string?, number?];
 export interface Player {
   id: number; name: string; pos: Pos; num: number; ht: number; wt: number;
   /** Eligibility year in progress, 1 to 4 (or 5 under the five-year rule). */
@@ -22,6 +24,8 @@ export interface Player {
   xf?: number; sit?: number;
   /** 1 for a real athlete from the bundled rosters or an import. The game never writes quotes for him. */
   real?: 1;
+  /** His father, when the father played or coached. */
+  kin?: Kin;
 }
 export interface Injury {
   /** Index into the injury table. */
@@ -40,6 +44,8 @@ export interface TeamState {
   /** [season, wins, losses, conf wins, conf losses, seed, finish] */
   hist: [number, number, number, number, number, number, string][];
   bx?: TeamBox;
+  /** His entry in `coaches`. Missing at your own school. */
+  cid?: number;
 }
 /** Season totals for a team and its opponents. `n` counts the games with a full opponent line. */
 export interface TeamBox { o: number[]; d: number[]; n: number }
@@ -60,7 +66,7 @@ export interface Coach {
   security: number; goals: Goal[];
   hist: { season: number; tid: number; w: number; l: number; note: string }[];
 }
-export interface Assistant { id: number; name: string; training: number; scouting: number; charisma: number; /** Prestige needed to hire him. */ need: number; medical?: number }
+export interface Assistant { id: number; name: string; training: number; scouting: number; charisma: number; /** Prestige needed to hire him. */ need: number; medical?: number; /** His entry in `coaches`, for former players on your staff. */ cid?: number }
 
 export interface BoardEntry {
   interest: number; film: 0 | 1; camp: 0 | 1; scout: 0 | 1 | 2; home: 0 | 1 | 2 | 3; campus: 0 | 1;
@@ -89,7 +95,19 @@ export interface OffState {
   trained: boolean; gains: Record<number, [number, number, string]>;
   portal: PortalPlayer[]; round: number; added: number; news: string[];
 }
-export interface JobOpening { tid: number; rank: number; list: { name: string; grade: number; you?: true }[] }
+export interface JobOpening { tid: number; rank: number; list: { name: string; grade: number; you?: true; cid?: number }[]; why?: ExitWhy }
+export type ExitWhy = 'change' | 'retired' | 'left';
+/** One job. `r` is head coach or assistant, `a` and `b` the first and last seasons (0 while he is there), then wins, losses, NCAA bids, Final Fours and titles as head coach. */
+export interface Stint { t: number; r: 'H' | 'A'; a: number; b: number; w: number; l: number; n: number; f: number; c: number; /** Part of a season, so the record is his own and not the team's. */ x?: 1 }
+/** What he did as a player in this career. */
+export interface PlayLine { t: number; a: number; b: number; pos: Pos; gp: number; pts: number; ovr: number; real?: 1; /** He played for you. */ me?: 1 }
+/** Anyone who coaches. `r`: head coach, assistant, between jobs, retired. `k` is the ESPN school id of a real coach in coaches.json. */
+export interface CoachRec { id: number; name: string; r: 'H' | 'A' | 'F' | 'R'; t: number; born: number; home: string; alma: number; rate: number; st: Stint[]; k?: number; it?: 1; pl?: PlayLine; kin?: Kin; /** Record from before this career, for invented coaches: wins, losses, bids, Final Fours, titles. */ p0?: number[]; /** Season he was last let go. */ off?: number; /** He worked for you. */ aide?: 1 }
+/** A former player who will go into coaching, and the season he starts. */
+export interface Alum { name: string; home: string; born: number; iq: number; on: number; pl: PlayLine; kin?: Kin }
+/** A running story: kind, the people and teams in it, how far along it is and the day of its next chapter. */
+export interface Arc { k: string; id: string; step: number; at: number; tid: number; o?: number; pid?: number; cid?: number; v: Record<string, string | number> }
+export interface RadioShow { season: number; day: number; title: string; lines: [string, string][] }
 
 export interface TourneyGame { id: number; round: number; region: number; a: number; b: number; sa: number; sb: number; from?: [number | null, number | null]; hs?: number; as?: number; ot?: number; d: number; label?: string; note?: string }
 export interface ConfTourney { conf: string; seeds: number[]; games: TourneyGame[]; champ: number; start: number; done: boolean; round: number; rounds: number; alive: number[] }
@@ -105,9 +123,9 @@ export interface RealignState { moves: Move[]; mood: 'quiet' | 'ripple' | 'wave'
 
 export type PostKind = 'fan' | 'player' | 'team' | 'reporter' | 'rival' | 'coach';
 export interface Post { id: number; season: number; day: number; who: string; at: string; kind: PostKind; tid: number; text: string; likes: number; pid?: number; replies?: { who: string; at: string; text: string; likes: number }[]; mine?: 1 }
-export interface NewsItem { id: number; season: number; day: number; tag: 'game' | 'injury' | 'portal' | 'recruiting' | 'league' | 'coaches' | 'draft' | 'rules' | 'postseason'; head: string; body: string; tids: number[]; big?: 1 }
+export interface NewsItem { id: number; season: number; day: number; tag: 'game' | 'injury' | 'portal' | 'recruiting' | 'league' | 'coaches' | 'draft' | 'rules' | 'postseason' | 'feature'; head: string; body: string; tids: number[]; big?: 1 }
 /** Feeds plus the counters that keep any generated line from appearing twice in a career. */
-export interface Media { posts: Post[]; news: NewsItem[]; said: Record<string, number>; seen: string; fans: number }
+export interface Media { posts: Post[]; news: NewsItem[]; said: Record<string, number>; seen: string; fans: number; radio?: RadioShow[] }
 
 /** A game finished early on today's card, kept with the career until the day is played. */
 export interface HeldGame { d: number; h: number; a: number; hs: number; as: number; ot: number; box: number[] }
@@ -126,6 +144,9 @@ export interface GameState {
   honors: Honor[]; awards: { season: number; poy: number; allAmerica: number[]; allConf: Record<string, number[]> } | null;
   shows: string[]; dataThrough: number;
   crown?: Nit | null; media?: Media;
+  names?: NameState; sons?: Son[]; coaches?: CoachRec[]; alum?: Alum[];
+  /** Storylines in progress, and the ones already told. */
+  arcs?: { on: Arc[]; done: string[]; /** Season and day each kind last opened. */ last: Record<string, number>; /** Wins over ranked teams this season, by school. */ up: Record<number, number>; /** Chapters since the last radio show. */ week: { key: string; v: Record<string, string | number>; tid: number; head: string }[]; /** Your leading scorer in the last game. */ best?: { d: number; p: string; n: number } };
   /** Head athletic trainer, and whether the staff decides who plays hurt. */
   trainer?: Assistant; medAuto?: boolean;
   /** Conference changes made during this career: team id to conference id. */
