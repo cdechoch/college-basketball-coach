@@ -6,11 +6,13 @@ import { MTES, buildSchedule, nextEventGames, type SchedGame } from '../sim/Seas
 import { ROUNDS, buildBracket, buildConfTourney, buildCrown, buildNit, finalFourSite, selectField, selectPost, settle } from '../sim/TournamentEngine';
 import { Rng, clamp, hashSeed } from '../lib/rng';
 import { ncaaDays, selectionDay, titleDay, weekday, weekOf, dayOf, label } from './calendar';
+import { bookSeason } from './coaches';
 import { buildCarousel, fillOpenings, gradeGoals, hirePool, setGoals } from './coach';
 import { confTeams, dirty, gameSeed, isEligible, mergeBox, per, poll, rankTeams, reb, record, rememberBox, simGame, simTeam, standings, teamGames } from './league';
 import { funMail, mail } from './mail';
 import { gameInjuries, healUp, practiceInjuries } from './injuries';
 import { dailyMedia, media, pollMedia, post as tweet, story, teamVars } from './media';
+import { closeSeason, noteGame, radioWeek, storyDay } from './stories';
 import { announceRealign, finishRealign, startRealign } from './realign';
 import { pcsaOn } from './transfers';
 import { autoPortal, departures, fitOffers, lateSignings, openBudget, resolveRetention, rollover, runTraining } from './offseason';
@@ -65,19 +67,19 @@ export function playDay(s: GameState): Game[] {
     if (live) { g.hs = live.hs; g.as = live.as; if (live.ot) g.ot = live.ot; mergeBox(s.teams[g.h].roster, 0, live.box); mergeBox(s.teams[g.a].roster, 1, live.box); record(s, g); rememberBox(s, g, live.box); }
     else { simGame(s, g); if (mine) rememberBox(s, g, BOX); }
     const box = live?.box ?? BOX; if (mine) mineBox = box.slice(); if (gameInjuries(s, g, box)) { dirty(g.h); dirty(g.a); }
-    bookTeams(s, g, box); if (isPost(g) && !mine) rememberBox(s, g, box); if (mine) afterUserGame(s, g);
+    noteGame(s, g, box); bookTeams(s, g, box); if (isPost(g) && !mine) rememberBox(s, g, box); if (mine) afterUserGame(s, g);
   }
   s.held = undefined;
   for (const n of nextEventGames(today as SchedGame[], s.day)) s.games.push(n as Game);
   for (const g of today) if (g.tg != null) advanceTourney(s, g);
-  dailyMedia(s, today, () => mineBox); if (s.season === 2027 && s.day === PCSA_DAY && pcsaOn(s)) { story(s, 'pcsa', {}, [], 'rules', true); mail(s, 'Compliance', 'New transfer rules', 'The Protect College Sports Act is now law. Every player gets one free transfer from here on, and the slate is clean for anyone who moved before this season. A second transfer means a year on the bench unless he has his degree or his head coach has left. You also cannot take away a scholarship for performance or injury.', 'league'); }
+  dailyMedia(s, today, () => mineBox); storyDay(s, today); if (s.season === 2027 && s.day === PCSA_DAY && pcsaOn(s)) { story(s, 'pcsa', {}, [], 'rules', true); mail(s, 'Compliance', 'New transfer rules', 'The Protect College Sports Act is now law. Every player gets one free transfer from here on, and the slate is clean for anyone who moved before this season. A second transfer means a year on the bench unless he has his degree or his head coach has left. You also cannot take away a scholarship for performance or injury.', 'league'); }
   confTourneys(s); if (s.day === selectionDay(s.season)) selectionSunday(s);
   if (s.day >= titleDay(s.season)) { s.day++; endSeason(s); return today; }
   // Players due back are cleared before the new day opens, so a game played on its own uses the same lineups.
   s.day++; if (weekday(s.season, s.day) === 1) monday(s); healUp(s, dirty); return today;
 }
 function monday(s: GameState) {
-  if (!s.ncaa) { rankTeams(s); poll(s); pollMedia(s); } recruitingWeek(s); practice(s); practiceInjuries(s, dirty); funMail(s);
+  if (!s.ncaa) { rankTeams(s); poll(s); pollMedia(s); } recruitingWeek(s); practice(s); practiceInjuries(s, dirty); funMail(s); radioWeek(s);
   const m = Math.round((Date.UTC(s.season, 0, 11) - Date.UTC(s.season - 1, 10, 1)) / 864e5); if (s.day >= m && !s.shows.includes('mid') && s.day < m + 21) { s.shows.push('mid'); const t = s.teams[s.uid]; const need = s.coach.goals.find((g) => g.id === 'wins'); mail(s, 'Athletic director', 'Midseason check-in', `We are ${t.w}-${t.l} and NET ${t.net}. ${need ? `The board still expects us to ${need.text.toLowerCase()}.` : ''} The midseason show is ready in your office.`, 'ad'); }
 }
 /** Weekly practice nudges a few ratings toward the chosen focus. */
@@ -133,7 +135,7 @@ function endSeason(s: GameState) {
   const won = (g: TourneyGame) => (g.hs! > g.as! ? g.a : g.b); const all = s.teams.flatMap((t, tid) => t.roster.map((p) => ({ p, tid, v: (per(p, STAT.PTS) + reb(p) * 0.9 + per(p, STAT.AST) * 1.2 + per(p, STAT.STL) + per(p, STAT.BLK)) * 0.6 + p.ovr * 0.35 + t.srs * 0.35 }))).filter((x) => x.p.st[STAT.GP] >= 12).sort((a, b) => b.v - a.v);
   s.awards = { season: s.season, poy: all[0]?.p.id ?? -1, allAmerica: all.slice(0, 10).map((x) => x.p.id), allConf: Object.fromEntries(CONFS.map((c) => [c.id, all.filter((x) => TEAMS[x.tid].conf === c.id).slice(0, 10).map((x) => x.p.id)])) };
   const final = s.ncaa!.games.find((g) => g.round === 6)!; const champ = won(final); const me = s.teams[s.uid];
-  s.teams.forEach((t, tid) => { const fin = finishOf(s, tid); t.hist.push([s.season, t.w, t.l, t.cw, t.cl, s.ncaa!.field.find((f) => f.tid === tid)?.seed ?? 0, fin]); if (t.hist.length > 40) t.hist.shift(); });
+  s.teams.forEach((t, tid) => { const fin = finishOf(s, tid); t.hist.push([s.season, t.w, t.l, t.cw, t.cl, s.ncaa!.field.find((f) => f.tid === tid)?.seed ?? 0, fin]); if (t.hist.length > 40) t.hist.shift(); }); bookSeason(s);
   const note = finishOf(s, s.uid); s.coach.hist.push({ season: s.season, tid: s.uid, w: me.w, l: me.l, note: note || (standings(s, TEAMS[s.uid].conf)[0] === s.uid ? 'Conference regular-season champion' : '') });
   s.honors.push({ season: s.season, champ, runner: champ === final.a ? final.b : final.a, nit: s.nit!.champ, crown: s.crown?.champ ?? -1, poy: all[0] ? `${all[0].p.name}, ${TEAMS[all[0].tid].name}` : '', you: note });
   if (all[0]) story(s, 'poy', { ...teamVars(s, all[0].tid), player: all[0].p.name, team: TEAMS[all[0].tid].name, n: per(all[0].p, STAT.PTS).toFixed(1) }, [all[0].tid], 'league', all[0].tid === s.uid);
@@ -152,7 +154,7 @@ export function makeSchedule(s: GameState) { s.games = buildSchedule({ season: s
 /** Leaves the current phase (running anything you skipped) and enters the next one. */
 export function nextPhase(s: GameState) {
   const from = s.phase; if (from === 'season') return; const to = NEXT[from];
-  if (from === 'schedule') makeSchedule(s); if (from === 'realign') announceRealign(s); if (from === 'carousel') fillOpenings(s); if (from === 'training' && !s.off?.trained) runTraining(s); if (from === 'retention' && !s.off?.resolved) resolveRetention(s); if (from === 'portal') autoPortalIfIdle(s); if (from === 'final') { finishRealign(s); rollover(s); }
+  if (from === 'schedule') makeSchedule(s); if (from === 'realign') announceRealign(s); if (from === 'carousel') fillOpenings(s); if (from === 'training' && !s.off?.trained) runTraining(s); if (from === 'retention' && !s.off?.resolved) resolveRetention(s); if (from === 'portal') autoPortalIfIdle(s); if (from === 'final') { finishRealign(s); closeSeason(s); rollover(s); }
   s.phase = to;
   if (to === 'camps') { s.hours = weeklyHours(s) * 2; s.campDays = 3; s.nil = { ...s.nil, spentRoster: s.nil.spentRoster }; }
   if (to === 'schedule') { const p = s.teams[s.uid].prestige; const ev = MTES.filter((m) => Math.abs(p - [0, 38, 54, 70, 84][m.tier]) < 17); if (ev.length) mail(s, 'Event directors', `${ev.length} tournament ${ev.length > 1 ? 'invitations' : 'invitation'}`, `${ev.map((m) => `${m.name} (${m.where})`).join(', ')}. Three neutral-site games over Thanksgiving week. You can accept one while you build the schedule.`, 'league', '/schedule'); }

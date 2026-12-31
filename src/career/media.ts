@@ -8,10 +8,10 @@ import { FIRST, HANDLE_A, HANDLE_B, NEWS, REPORTERS, SOCIAL, type NewsKey, type 
 import type { Game, GameState, Media, NewsItem, Player, Post } from './types';
 
 /** Openers and tags multiply the fan voices so no two accounts sound alike. */
-const PRE = '|||||lol |man, |ok |bro |y\'all, |listen, |not gonna lie, |I\'m sorry but |seriously, '.split('|'); const POST = '||||| 🏀| 😤| 🔥| 😭| 💯| 🙌| smh| fr| fr fr| !!'.split('|'); const loud = (k: string) => /^(fan|rival|reply)/.test(k);
+export const PRE = '|||||lol |man, |ok |bro |y\'all, |listen, |not gonna lie, |I\'m sorry but |seriously, '.split('|'); export const POST = '||||| 🏀| 😤| 🔥| 😭| 💯| 🙌| smh| fr| fr fr| !!'.split('|'); const loud = (k: string) => /^(fan|rival|reply)/.test(k);
 /** Lowercases the first word so an opener can sit in front of it. Shouted words, "I" and names keep their capitals. */
 const low = (x: string) => (/^(?:I(?:'|\s|$)|No\.|(?:March|Coach|Section|Thursday|Friday|Las|June|November)\b)/.test(x) ? x : x.replace(/^([A-Z])(?=[a-z' ])/, (c) => c.toLowerCase()));
-const soften = (t: string) => (t[0] === '[' ? t.replace(/^\[([^\]]+)\]/, (_, g: string) => `[${g.split('|').map(low).join('|')}]`) : low(t));
+export const soften = (t: string) => (t[0] === '[' ? t.replace(/^\[([^\]]+)\]/, (_, g: string) => `[${g.split('|').map(low).join('|')}]`) : low(t));
 const wrapped = Object.fromEntries(Object.entries(SOCIAL).map(([k, v]) => [k, loud(k) ? v.map(soften) : v])) as Record<SocialKey, string[]>;
 export const newsBook = new Phrasebook(NEWS as Record<string, string[]>); export const socialBook = new Phrasebook(wrapped, { test: loud, pre: PRE, post: POST });
 
@@ -45,11 +45,13 @@ export function post(s: GameState, kind: Post['kind'], k: SocialKey, tid: number
   if (kind === 'player' || kind === 'coach') { const mood = /injury/.test(k) ? 'reply.love' : media(s).fans > rng.int(20, 80) ? 'reply.good' : 'reply.bad'; x.replies = Array.from({ length: rng.int(1, 3) }, () => { const [w, a] = handle(rng, tid); return { who: w, at: a, text: sayIn(s, socialBook, mood, { ...base(s, tid), d: nextDay(s) }), likes: rng.int(0, 60) }; }); }
   m.posts.unshift(x); if (m.posts.length > 130) m.posts.length = 130; return x;
 }
+/** A post with its text already written, for the storylines. */
+export function sayPost(s: GameState, kind: 'fan' | 'reporter', tid: number, text: string) { const m = media(s); const rng = new Rng(hashSeed(s.seed, 'say', s.nextId, s.day)); const [who, at] = kind === 'reporter' ? REPORTERS[rng.int(0, REPORTERS.length - 1)] : handle(rng, tid); m.posts.unshift({ id: s.nextId++, season: s.season, day: s.day, who, at, kind, tid, text, likes: Math.max(0, Math.round((kind === 'fan' ? 18 : 260) * (0.3 + s.teams[tid].prestige / 45) * Math.exp(rng.norm() * 0.9))) }); if (m.posts.length > 130) m.posts.length = 130; }
 /** A player speaks for himself only if the game invented him. */
 export function playerPost(s: GameState, k: SocialKey, tid: number, p: Player, v: Vars = {}) { if (!isReal(s, p)) post(s, 'player', k, tid, { p: lastName(p.name), ...v }, p); }
 
-const nextOf = (s: GameState) => s.games.find((g) => g.hs == null && g.d >= s.day && (g.h === s.uid || g.a === s.uid));
-const oppName = (s: GameState, id: number) => (id >= 1000 ? (s.others[id - 1000] ?? 'the visitors') : TEAMS[id].name);
+export const nextOf = (s: GameState) => s.games.find((g) => g.hs == null && g.d >= s.day && (g.h === s.uid || g.a === s.uid));
+export const oppName = (s: GameState, id: number) => (id >= 1000 ? (s.others[id - 1000] ?? 'the visitors') : TEAMS[id].name);
 function nextDay(s: GameState) { const g = s.phase === 'season' ? nextOf(s) : undefined; return g ? fmt(s.season, g.d, 'long').split(',')[0].replace(/^(\w+)$/, (d) => ({ Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' })[d] ?? d) : 'next season'; }
 
 /** Runs after each day's games. */
