@@ -4,7 +4,7 @@ import { hub } from './AudioHub';
 import { music } from './MusicDirector';
 import { VoicePack } from './VoicePack';
 import { fromBase64, liveLink, localVoice } from './voices';
-export interface Step { key: string; text: string; parts?: [string, string][]; audio?: Promise<AudioBuffer | null>; hold?: number; who?: string }
+export interface Step { key: string; text: string; parts?: [string, string][]; audio?: Promise<AudioBuffer | null>; hold?: number; who?: string; /** Speaks a line written during this career. */ voice?: string }
 let pack: VoicePack | null = null; let loading: Promise<boolean> | null = null;
 export async function studioPack(): Promise<VoicePack | null> { if (!hub.unlock()) return null; if (!pack) { pack = new VoicePack(hub.ctx!, 'shared'); loading = pack.load(false); } return (await loading) ? pack : null; }
 const count: Record<string, number> = {};
@@ -12,16 +12,25 @@ const count: Record<string, number> = {};
 export async function clip(group: string, key: string, who?: string): Promise<Step> { const p = await studioPack(); const g = p?.groups()[group]; if (!g) return { key, text: '', who }; const ids = Object.keys(g); const id = ids[(count[group] = (count[group] ?? Math.floor(Math.random() * ids.length)) + 1) % ids.length]; return { key, text: g[id][3] ?? '', parts: [[group, id]], who }; }
 export async function withSchool(s: Step, tid: number): Promise<Step> { return { ...s, text: `${s.text} ${TEAMS[tid].name}.`, parts: [...(s.parts ?? []), ['school', String(tid)]] }; }
 
+const WOMEN = new Set('Rhonda,Marlene,Carla,Denise,Yvonne,Lorraine,Tammy,Bev,Jo Ann,Farrah,Patrice,Dottie,Geri,Iris,Shanice,Nadine,Roz,Trina,Paulette,Hazel,Lucille,Annette,Mimi,Winnie'.split(',')); const sum = (t: string) => [...t].reduce((a, c) => a + c.charCodeAt(0), 0);
+/** Turns lines written by the game into steps with a voice for each speaker. */
+export const talkSteps = (lines: [string, string][]): Step[] => lines.map(([who, text], i) => ({ key: `talk:${i}`, who, text, hold: 0.25, voice: who === 'Host' ? 'am_michael' : WOMEN.has(who) ? ['af_heart', 'af_bella'][sum(who) % 2] : ['am_puck', 'am_fenrir'][sum(who) % 2] }));
+/** The voice built into the phone or computer, for people who have not loaded the better one. */
+function deviceSay(text: string, who: string): Promise<boolean> {
+  if (typeof speechSynthesis === 'undefined' || !hub.mix.master || !hub.mix.voice) return Promise.resolve(false); const all = speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang)); if (!all.length) return Promise.resolve(false);
+  return new Promise((done) => { const u = new SpeechSynthesisUtterance(text); const h = sum(who); const us = all.filter((v) => /US/i.test(v.lang)); const list = us.length ? us : all; u.voice = list[who === 'Host' ? 0 : h % list.length]; u.pitch = who === 'Host' ? 0.9 : WOMEN.has(who) ? 1.15 + (h % 3) * 0.08 : 0.75 + (h % 4) * 0.08; u.rate = 1 + (h % 3) * 0.05; u.volume = Math.min(1, hub.mix.master * hub.mix.voice); let over = false; const end = (ok: boolean) => { if (!over) { over = true; clearTimeout(t); done(ok); } }; const t = setTimeout(() => { speechSynthesis.cancel(); end(true); }, 4000 + text.length * 110); u.onend = () => end(true); u.onerror = () => end(false); speechSynthesis.speak(u); });
+}
+
 /** Plays steps in order over a soft bed. Every step fires even with no audio, so shows also work silently. */
 export class StudioPlayer {
   private id = 0; private src: AudioBufferSourceNode | null = null; playing = false;
   async run(steps: Step[], o: { onStep: (s: Step, i: number) => void; onDone: () => void; bed?: string; wait?: (s: Step) => Promise<void> }) {
-    const me = ++this.id; this.playing = true; const p = await studioPack(); if (o.bed && hub.ctx) void music.theme(o.bed, 600, 0.55);
-    for (let i = 0; i < steps.length && me === this.id; i++) { const s = steps[i]; o.onStep(s, i); const bufs = await Promise.all([...(s.parts ?? []).map(([g, k]) => p?.get(g, k) ?? null), ...(s.audio ? [s.audio] : [])]); const w = o.wait?.(s); let spoke = false; hub.duck(true); for (const b of bufs) if (b && me === this.id) { spoke = true; await this.play(b); } if (me !== this.id) break; if (!spoke) await new Promise((r) => setTimeout(r, Math.min(6000, 1200 + s.text.length * 45))); hub.duck(false); await w; if (me === this.id) await new Promise((r) => setTimeout(r, (s.hold ?? 0.35) * 1000)); }
+    const me = ++this.id; this.playing = true; const ahead = new Map<number, Promise<AudioBuffer | null>>(); const p = await studioPack(); if (o.bed && hub.ctx) void music.theme(o.bed, 600, 0.55);
+    for (let i = 0; i < steps.length && me === this.id; i++) { const s = steps[i]; o.onStep(s, i); const bufs = await Promise.all([...(s.parts ?? []).map(([g, k]) => p?.get(g, k) ?? null), ...(s.audio ? [s.audio] : [])]); const w = o.wait?.(s); let spoke = false; hub.duck(true); if (s.voice && me === this.id) { const b = await (ahead.get(i) ?? localVoice.say(s.text, s.voice, 'ANALYTICAL')); if (b) bufs.push(b); const nx = steps[i + 1]; if (nx?.voice && localVoice.state === 'ready') ahead.set(i + 1, localVoice.say(nx.text, nx.voice, 'ANALYTICAL')); } for (const b of bufs) if (b && me === this.id) { spoke = true; await this.play(b); } if (!spoke && s.voice && me === this.id) spoke = await deviceSay(s.text, s.who ?? ''); if (me !== this.id) break; if (!spoke) await new Promise((r) => setTimeout(r, Math.min(6000, 1200 + s.text.length * 45))); hub.duck(false); await w; if (me === this.id) await new Promise((r) => setTimeout(r, (s.hold ?? 0.35) * 1000)); }
     if (me === this.id) { this.playing = false; if (o.bed) music.stop(1); o.onDone(); }
   }
   private play(b: AudioBuffer) { return new Promise<void>((done) => { const c = hub.ctx!; const s = (this.src = c.createBufferSource()); s.buffer = b; s.connect(hub.bus('voice')); s.onended = () => done(); s.start(); setTimeout(done, b.duration * 1000 + 500); }); }
-  stop() { this.id++; this.playing = false; try { this.src?.stop(); } catch { /* already done */ } hub.duck(false); music.stop(0.5); }
+  stop() { this.id++; this.playing = false; if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel(); try { this.src?.stop(); } catch { /* already done */ } hub.duck(false); music.stop(0.5); }
 }
 
 // ------------------------------------------------------------------ reports
