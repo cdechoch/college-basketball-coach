@@ -6,14 +6,14 @@
 import { TAKEN } from '../data/names';
 import { FAMOUS, FIRSTS, LASTS, WORLD } from '../data/namePools';
 import { TEAMS } from '../data/loader';
-import type { ClassBook } from '../data/generator';
+import { INTL_SIZE, type ClassBook } from '../data/generator';
 import { Rng, hashSeed } from '../lib/rng';
 import type { GameState } from './types';
 
-/** `from` is the first recruiting class named by the book, `n` the people named outside a class, `skip` the pairs left out, `intl` the overseas names already in use. */
-export interface NameState { from: number; n: number; skip: string; intl?: string[] }
+/** `from` is the first recruiting class named by the book, `n` the people named outside a class, `skip` the pairs left out, `intl` the overseas names already in use, `world` the first class whose overseas names come from the full list, `was` the overseas names in use before that. */
+export interface NameState { from: number; n: number; skip: string; intl?: string[]; world?: number; was?: string[] }
 const L = LASTS.length; const ALL = FIRSTS.length * L; const BITS = 10; const HALF = 1 << BITS;
-/** Numbers 0 to 99,999 belong to recruiting classes, then fictional opening rosters, then trainers, then everyone else in order. */
+/** Numbers 0 to 99,999 belong to the first hundred recruiting classes (later ones start at 400,000), then fictional opening rosters, then trainers, then everyone else in order. */
 const ROSTERS = 100000, TRAINERS = 105000, OTHERS = 107000;
 
 const firstAt = new Map(FIRSTS.map((x, i) => [x.toLowerCase(), i])); const lastAt = new Map(LASTS.map((x, i) => [x.toLowerCase(), i]));
@@ -37,12 +37,23 @@ class Book {
     // Step over the pairs that are left out.
     let lo = 0, hi = this.skip.length; while (lo < hi) { const m = (lo + hi) >> 1; if (this.skip[m] - m <= x) lo = m + 1; else hi = m; } x += lo; return `${FIRSTS[Math.floor(x / L)]} ${LASTS[x % L]}`;
   }
-  /** International names: every block of fourteen covers each country once, and a country's pairs run in their own order. */
+  private readonly lines = new Map<string, string[]>();
+  /** Every overseas name a country can give, in this career's order, without any that the American list, the real players or `used` already have. */
+  private line(c: number, used: string[]): string[] {
+    const W = WORLD[c]; const k = `${c}:${used.length}:${used.length ? hashSeed(used[0], used[used.length - 1]) : 0}`; let l = this.lines.get(k); if (l) return l; const gone = new Set(used); const n = W.first.length * W.last.length; const off = hashSeed(this.seed, W.country) % n; let step = 187; while (gcd(step, n) > 1) step++;
+    l = Array.from({ length: n }, (_, i) => (off + i * step) % n).map((x) => `${W.first[Math.floor(x / W.last.length)]} ${W.last[x % W.last.length]}`).filter((x) => !banned.has(x) && !gone.has(x) && pairOf(x) < 0); this.lines.set(k, l); return l;
+  }
+  /** Overseas names that never come up twice: each class takes the next few from every country. Past the end of a list, about 90 years in, a name comes back as the second. */
+  abroad(i: number, used: string[] = []): { name: string; home: string } {
+    const k = WORLD.length; const b = Math.floor(i / k); const c = new Rng(hashSeed(this.seed, 'world', b)).shuffle(WORLD.map((_, n) => n))[i % k]; const W = WORLD[c]; const l = this.line(c, used); return { name: `${l[b % l.length]}${['', ' II', ' III', ' IV'][Math.min(3, Math.floor(b / l.length))]}`, home: `${W.cities[hashSeed(this.seed, i, 'city') % W.cities.length]}, ${W.country}` };
+  }
+  /** How overseas names were picked in careers from before version 2.7. Kept so their players do not change. */
   world(i: number, used: string[] = []): { name: string; home: string } {
     const k = WORLD.length; const b = Math.floor(i / k); const c = new Rng(hashSeed(this.seed, 'world', b)).shuffle(WORLD.map((_, n) => n))[i % k]; const W = WORLD[c]; const off = hashSeed(this.seed, W.country) % 500; const pick = (n: number) => { const x = (off + n * 187) % 500; return `${W.first[Math.floor(x / 25)]} ${W.last[x % 25]}`; };
     const no = (n: string) => banned.has(n) || used.includes(n) || pairOf(n) >= 0; let name = pick(b % 250); if (no(name)) name = pick(250 + (b % 250)); return { name, home: `${W.cities[hashSeed(this.seed, i, 'city') % W.cities.length]}, ${W.country}` };
   }
 }
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 const books = new Map<string, Book>();
 export function bookFor(seed: number, skip: string): Book { const k = `${seed}:${skip.length}:${hashSeed(skip)}`; let b = books.get(k); if (!b) { b = new Book(seed, skip); if (books.size > 4) books.clear(); books.set(k, b); } return b; }
 const cache = new WeakMap<NameState, Book>();
@@ -56,5 +67,9 @@ export const trainerName = (s: GameState, season: number, i: number) => bookOf(s
 /** What the class generator needs, or nothing for a class that an older career had already seen. */
 export function classBook(s: GameState, cls: number): ClassBook | undefined {
   if (!s.names || cls < s.names.from) return undefined; const b = bookOf(s);
-  return { at: (i) => b.at(i), world: (i) => b.world(i, s.names!.intl), sons: s.sons ?? [], school: (rng, st) => { const near = TEAMS.filter((t) => t.state === st); return (near.length && rng.chance(0.55) ? rng.pick(near) : rng.weighted(TEAMS, (t) => t.prestige)).id; } };
+  return { at: (i) => b.at(i), world: (i) => (cls >= (s.names!.world ?? Infinity) ? b.abroad(i, s.names!.intl) : b.world(i, s.names!.was ?? s.names!.intl)), sons: s.sons ?? [], school: (rng, st) => { const near = TEAMS.filter((t) => t.state === st); return (near.length && rng.chance(0.55) ? rng.pick(near) : rng.weighted(TEAMS, (t) => t.prestige)).id; } };
+}
+/** Moves an older career to overseas names that never repeat, starting with the first class nobody has seen yet. */
+export function extendNames(s: GameState) {
+  const n = s.names!; if (n.world != null) return; const b = bookOf(s); const first = s.season + 4; const used = new Set(n.intl); for (let c = Math.max(n.from, 2027); c < first; c++) for (let i = 0; i < INTL_SIZE; i++) used.add(b.world((c - 2026) * INTL_SIZE + i, n.intl).name); n.was = n.intl; n.intl = [...used]; n.world = first;
 }
