@@ -69,10 +69,12 @@ def load_overrides() -> dict:
 
 
 def all_surnames() -> list[str]:
-    """Every surname on the bundled rosters plus every surname the game can generate."""
+    """Every surname on the bundled rosters and recruiting classes, plus every surname the game can generate."""
     names = set()
     for team in json.loads((ROOT / "src/data/rosters.json").read_text())["rosters"]:
         names.update(surname(p[0]) for p in team)
+    for cls in json.loads((ROOT / "src/data/recruits.json").read_text())["classes"].values():
+        names.update(surname(p[0]) for p in cls)
     src = (ROOT / "src/data/names.ts").read_text()
     names.update(re.search(r"export const LAST = '([^']+)'", src).group(1).split(","))
     for block in re.findall(r"last: \[([^\]]+)\]", src):
