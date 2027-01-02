@@ -1,5 +1,5 @@
 import type { Pos, Tactics } from '../data/types';
-import type { Kin, Son } from '../data/generator';
+import type { Kin, Seat, Son } from '../data/generator';
 import type { NameState } from './names';
 
 /** [season, team, games, ppg, rpg, apg, overall, packed season totals, box plus-minus times ten]. Seasons finished before totals were kept end at overall. */
@@ -114,7 +114,7 @@ export interface ConfTourney { conf: string; seeds: number[]; games: TourneyGame
 export interface Bracket { field: { tid: number; seed: number; overall: number; auto: boolean; region: number; opening: boolean }[]; games: TourneyGame[]; champ: number; firstOut: number[]; revealed: boolean }
 export interface Nit { games: TourneyGame[]; champ: number; field: number[] }
 
-export interface Rules { earlyDraft: boolean; dealbreaker: boolean; fiveYear: boolean; realRosters: boolean; halfMin: number; injuries?: boolean; pcsa?: boolean; realign?: boolean }
+export interface Rules { earlyDraft: boolean; dealbreaker: boolean; fiveYear: boolean; realRosters: boolean; /** Real prospects through the last class that has been ranked. Missing means the same as realRosters. */ realRecruits?: boolean; halfMin: number; injuries?: boolean; pcsa?: boolean; realign?: boolean }
 export interface Honor { season: number; champ: number; runner: number; nit: number; crown?: number; poy: string; you?: string }
 
 /** `up` is the school whose exit opened this spot, `veto` is yours, and `back` marks a return you ordered. */
@@ -144,6 +144,8 @@ export interface GameState {
   honors: Honor[]; awards: { season: number; poy: number; allAmerica: number[]; allConf: Record<string, number[]> } | null;
   shows: string[]; dataThrough: number;
   crown?: Nit | null; media?: Media;
+  /** Real prospects by class and slot. */
+  prospects?: Seat[];
   names?: NameState; sons?: Son[]; coaches?: CoachRec[]; alum?: Alum[];
   /** Storylines in progress, and the ones already told. */
   arcs?: { on: Arc[]; done: string[]; /** Season and day each kind last opened. */ last: Record<string, number>; /** Wins over ranked teams this season, by school. */ up: Record<number, number>; /** Chapters since the last radio show. */ week: { key: string; v: Record<string, string | number>; tid: number; head: string }[]; /** Your leading scorer in the last game. */ best?: { d: number; p: string; n: number } };

@@ -7,7 +7,7 @@ import type { Game, GameState, HistRow, Injury, Player } from './types';
 import { TEAMS } from '../data/loader';
 import { generateClass } from '../data/generator';
 import { initCoaches, realCoachNames } from './coaches';
-import { freshName, intlTaken, skipList } from './names';
+import { extendNames, freshName, intlTaken, skipList } from './names';
 import type { Kin } from '../data/generator';
 import { Rng, clamp, hashSeed } from '../lib/rng';
 import { makeTrainer } from './injuries';
@@ -33,7 +33,7 @@ export function unpack(text: string): GameState {
 /** Fills in anything an older save does not have. */
 export function upgrade(s: GameState): GameState {
   s.rules = { ...s.rules, injuries: s.rules.injuries ?? true, pcsa: s.rules.pcsa ?? true, realign: s.rules.realign ?? true }; media(s); s.media!.seen ??= ''; s.crown ??= null; s.conf ??= {}; s.moves ??= []; s.realign ??= null; fillBoxes(s);
-  if (!s.names) { const taken = [...known(s)]; s.names = { from: s.season + 4, n: 0, skip: skipList(taken), intl: intlTaken(taken) }; } initCoaches(s);
+  if (!s.names) { const taken = [...known(s)]; s.names = { from: s.season + 4, n: 0, skip: skipList(taken), intl: intlTaken(taken), world: s.season + 4 }; } extendNames(s); initCoaches(s);
   const rng = new Rng(hashSeed(s.seed, 'trainer')); s.trainer ??= makeTrainer(rng, 89999, freshName(s), 26 + s.teams[s.uid].prestige * 0.45); for (const a of [...s.staff, ...s.pool]) a.medical ??= Math.round(clamp(30 + s.teams[s.uid].prestige * 0.3 + rng.norm() * 12, 10, 95)); return s;
 }
 /** Everybody an older career has already met, so the name book does not repeat them. */

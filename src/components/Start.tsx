@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { ArrowLeft, FileUp, Search, Trash2 } from 'lucide-react';
-import { AS_OF, CONFS, CONF, DATA_SEASON, SOURCE, TEAMS } from '../data/loader';
+import { AS_OF, CONFS, CONF, DATA_SEASON, RECRUIT_NOTE, SOURCE, TEAMS } from '../data/loader';
 import { ATTR_INFO } from '../career/coach';
 import { ATTR_KEYS, type AttrKey, type Rules } from '../career/types';
 import { createGame } from '../career/newGame';
+import { adoptProspects } from '../career/prospects';
 import { deleteSave, freeSlot, listSaves, unpack } from '../career/save';
 import { openSave, startGame } from '../career/store';
 import { dayOf, dateOf, label, titleDay } from '../career/calendar';
@@ -18,7 +19,7 @@ const TOP = new Set([...TEAMS].sort((a, b) => b.prestige - a.prestige).slice(0, 
 export default function Start() {
   const [step, setStep] = useState<'home' | 'path' | 'coach' | 'team' | 'make'>('home'); const [saves, setSaves] = useState(listSaves); const file = useRef<HTMLInputElement>(null);
   const [path, setPath] = useState<'career' | 'open'>('career'); const [start, setStart] = useState<'today' | 'tipoff' | 'next'>('today'); const [name, setName] = useState(''); const [age, setAge] = useState(38); const [alma, setAlma] = useState('');
-  const [rules, setRules] = useState<Rules>({ earlyDraft: true, dealbreaker: true, injuries: true, pcsa: true, realign: true, fiveYear: false, realRosters: true, halfMin: 20 }); const base = path === 'career' ? 34 : 58; const pts = 36; const [plus, setPlus] = useState<Record<AttrKey, number>>({ training: 6, offense: 6, defense: 6, discipline: 6, scouting: 6, charisma: 6 });
+  const [rules, setRules] = useState<Rules>({ earlyDraft: true, dealbreaker: true, injuries: true, pcsa: true, realign: true, fiveYear: false, realRosters: true, realRecruits: true, halfMin: 20 }); const base = path === 'career' ? 34 : 58; const pts = 36; const [plus, setPlus] = useState<Record<AttrKey, number>>({ training: 6, offense: 6, defense: 6, discipline: 6, scouting: 6, charisma: 6 });
   const [tid, setTid] = useState(-1); const [msg, setMsg] = useState(''); const [pct, setPct] = useState(0); const [ask, setAsk] = useState(0);
   const now = new Date(); const day = dayOf(DATA_SEASON, now); const live = day >= 0 && day <= titleDay(DATA_SEASON); const spent = ATTR_KEYS.reduce((a, k) => a + plus[k], 0);
 
@@ -27,7 +28,7 @@ export default function Start() {
     try { const s = await createGame({ path, start, name, age, alma, tid, rules, attrs: Object.fromEntries(ATTR_KEYS.map((k) => [k, base + plus[k]])) as Record<AttrKey, number> }, async (m, p) => { setMsg(m); setPct(p); await new Promise((r) => setTimeout(r, 0)); }); startGame(s, slot); go('office'); } catch (e) { setStep('team'); toast(`Could not start: ${(e as Error).message}`); }
   }
   const tryBegin = () => { const f = freeSlot(); if (f) void begin(f); else setAsk(1); };
-  async function load(f: File) { try { const s = unpack(await f.text()); const slot = freeSlot() || 3; startGame(s, slot); go('office'); } catch (e) { toast((e as Error).message); } }
+  async function load(f: File) { try { const s = unpack(await f.text()); await adoptProspects(s); const slot = freeSlot() || 3; startGame(s, slot); go('office'); } catch (e) { toast((e as Error).message); } }
 
   if (step === 'home') return <main className="min-h-dvh grid lg:grid-cols-[1fr_minmax(380px,460px)]">
     <Floor /><div className="px-5 py-8 sm:px-10 lg:py-14 flex flex-col gap-8 max-w-xl w-full mx-auto">
@@ -35,7 +36,7 @@ export default function Start() {
       <Button kind="primary" className="h-12 text-base self-start px-6" onClick={() => setStep('path')}>New career</Button>
       <section><h2 className="font-medium mb-2">Saved careers</h2>{saves.length ? <ul className="border border-line rounded-xl overflow-hidden bg-panel divide-y divide-line">{saves.map((v) => <li key={v.slot} className="flex items-center gap-3 pr-2"><button className="flex items-center gap-3 flex-1 min-w-0 text-left px-4 py-3 hover:bg-raise" onClick={() => openSave(v.slot).then(() => go('office')).catch((e) => toast(e.message))}><Mark id={v.tid} /><span className="min-w-0"><span className="block font-medium truncate">{v.name}</span><span className="block text-ink2 text-[13px] num">{v.team}, {v.season}, {v.record}</span></span></button><button aria-label={`Delete ${v.name}`} className="size-9 grid place-items-center rounded-lg text-ink2 hover:bg-raise" onClick={async () => { if (await confirmIt(`Delete ${v.name}'s career at ${v.team}? This cannot be undone.`, 'Delete')) { deleteSave(v.slot); setSaves(listSaves()); } }}><Trash2 size={16} strokeWidth={1.5} /></button></li>)}</ul> : <p className="text-ink2">None on this device yet. Careers save here automatically.</p>}
         <button className="mt-3 inline-flex items-center gap-2 text-ink2 hover:text-ink h-9" onClick={() => file.current?.click()}><FileUp size={16} strokeWidth={1.5} />Import a career file</button><input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => e.target.files?.[0] && load(e.target.files[0])} /></section>
-      <p className="text-mute text-xs mt-auto">{SOURCE} An unofficial fan project, not affiliated with the NCAA, any school or any data provider.</p>
+      <p className="text-mute text-xs mt-auto">{SOURCE} {RECRUIT_NOTE} An unofficial fan project, not affiliated with the NCAA, any school or any data provider.</p>
     </div></main>;
 
   if (step === 'make') return <main className="min-h-dvh grid place-items-center p-6"><div className="w-full max-w-sm" role="status"><p className="font-medium text-lg">{msg}</p><div className="h-2 bg-ink/10 rounded-full mt-4 overflow-hidden"><div className="h-full bg-accent transition-transform origin-left" style={{ transform: `scaleX(${pct})` }} /></div><p className="text-ink2 mt-3">{start === 'next' ? `Playing the rest of ${label(DATA_SEASON)} and a full offseason for 365 teams.` : 'This takes a moment.'}</p></div></main>;
@@ -48,6 +49,7 @@ export default function Start() {
       <Choice title="When do you start?" value={start} set={setStart} items={[['today', `Today, ${label(DATA_SEASON)}`, live ? `Take over on ${dateOf(DATA_SEASON, day).toUTCString().slice(5, 16)} with the real record, roster and remaining schedule.` : `${label(DATA_SEASON)} is over, so you arrive in time for the offseason.`], ['tipoff', `Opening night, ${label(DATA_SEASON)}`, 'Same rosters and schedule, but every game is still to be played.'], ['next', `Preseason, ${label(DATA_SEASON + 1)}`, `The rest of ${label(DATA_SEASON)} plays out without you. You begin at the high school camps.`]]} />
       <section><h2 className="font-medium mb-3">House rules</h2><div className="bg-panel border border-line rounded-xl divide-y divide-line">
         <Check on={rules.realRosters} set={(v) => setRules({ ...rules, realRosters: v })} title="Real 2026-27 rosters" text="Off builds 13 fictional players for every school." />
+        <Check on={rules.realRecruits !== false} set={(v) => setRules({ ...rules, realRecruits: v })} title="Real recruits through 2029" text="ESPN's ranked prospects lead the next three classes. Every class after that is generated, and so is everyone if this is off." />
         <Check on={rules.earlyDraft} set={(v) => setRules({ ...rules, earlyDraft: v })} title="Early NBA Draft entry" text="Top players of any class can declare. Anyone rated 90 or better always does." />
         <Check on={rules.dealbreaker} set={(v) => setRules({ ...rules, dealbreaker: v })} title="Playing-time dealbreaker" text="Four and five-star players, or anyone rated 75 or better, leave if they average under 12 minutes." />
         <Check on={rules.injuries !== false} set={(v) => setRules({ ...rules, injuries: v })} title="Injuries" text="Players get hurt, heal on the staff's timetable, and can play through some of it at a cost." />

@@ -8,6 +8,7 @@ on:
     paths:
       - 'audio/**'
       - 'src/data/rosters.json'
+      - 'src/data/recruits.json'
       - 'src/data/names.ts'
       - 'src/data/teams365.json'
       - '.github/workflows/build-audio.yml'

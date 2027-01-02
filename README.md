@@ -11,7 +11,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck, then write dist/
 npm run preview    # serve the production build
-npm test           # 85 tests, about two and a half minutes
+npm test           # 93 tests, about two and a half minutes
 ```
 
 ## Put it on GitHub Pages
@@ -52,7 +52,7 @@ src/
     arenas.json                arena names, pages, photos and facts that need a correction
     rosters.json               13 real players per team with ratings and stats
     season.json                2026-27 schedule, results and team totals to date
-    recruits.json              empty by default, for named prospects
+    recruits.json              ESPN's ranked prospects for 2027 to 2029
     rating-model.json          19 ratings, position weights, baselines
     loader.ts                  loads, validates and imports data
     generator.ts  names.ts     seeded rosters and recruiting classes
@@ -94,7 +94,7 @@ src/
     teamStats.ts               season totals for and against, national ranks
     recruiting.ts  nil.ts  offseason.ts  coach.ts  roster.ts  tactics.ts
     coaches.ts                 every bench in the country, records, hiring, former players
-    names.ts                   the name book that never repeats, and sons of former players
+    names.ts  prospects.ts     the name book that never repeats, and the real recruiting classes
     stories.ts  storyLines.ts  running storylines and the weekly radio show, and their text
     advanced.ts                box plus-minus, shooting splits, season totals
     look.ts  custom.ts         what a player looks like, and looks you set by hand
@@ -228,16 +228,25 @@ Settings, then Import rosters. Either the shape of `rosters.json`, or a flat lis
 
 ### Recruits
 
-Recruiting classes are generated. Real high school prospects are mostly minors, so none are bundled. To add names yourself, edit `src/data/recruits.json` or use Settings, then Import recruits:
+The classes of 2027, 2028 and 2029 start with real prospects from [ESPN's recruiting rankings](https://www.espn.com/college-sports/basketball/recruiting/rankings/_/class/), read on January 2, 2027: 248, 244 and 25 of them. They take the top slots in rank order and generated recruits fill the rest of each class. Every class from 2030 on is fully generated. "Real recruits through 2029" in the house rules turns them off for a new career.
+
+- **What is real:** name, position, size, hometown, stars, rank, the school a senior has committed to, and his father if the father played college basketball (17 of them, checked against MaxPreps and Sports Illustrated). High school names are left out on purpose, because most of these players are minors.
+- **What is invented:** ratings, potential, interest, what he looks for and his NIL ask. Real prospects never send mail or post, and nothing is made up about their families.
+- **Commitments stand.** Starting today, committed seniors are signed to their real schools, and the ones with no school are open to everyone. Starting on opening night, a committed senior can still be flipped, but his school sits at 92%.
+- **Older careers** pick up each real class that has not started signing. Anyone on your board stays, and real prospects take the slots around him.
+
+`src/data/recruits.json` holds them as rows, one class per year in rank order, and `columns` names the fields. Each career keeps its own copy, so editing the file only changes new ones. To use your own list instead, open Settings, then Import recruits:
 
 ```json
 [
   { "class": 2028, "name": "Alex Example", "pos": "SF", "stars": 4, "rank": 45,
-    "home": "Baltimore, MD", "ht": 79, "wt": 205, "rating": 74, "pot": "A" }
+    "home": "Baltimore, MD", "ht": 79, "wt": 205, "rating": 74, "pot": "A",
+    "committed": "Maryland",
+    "father": { "name": "Sam Example", "school": "Maryland", "from": 1999, "to": 2002 } }
 ]
 ```
 
-`class` is the year he finishes high school. Named prospects replace generated ones near the same rank.
+`class` is the year he finishes high school. `father` years are the ending years of his first and last seasons. An imported list replaces the real classes in new careers.
 
 ## Rules worth knowing
 
@@ -249,7 +258,7 @@ Recruiting classes are generated. Real high school prospects are mostly minors, 
 - **Find a player.** Press `/`, or use "Find a player" in the menu, to search every roster, the transfer portal and four recruiting classes by name or school. It ignores accents and punctuation, takes names in any order, and allows one wrong letter. The same search is under National, then Players.
 - **Coaches.** National, then Coaches, lists every head coach with his school and career record, and can switch to assistants, former players, coaches between jobs and your own coaching tree. Each has a page with his seasons, jobs, honors and family. Team pages show the staff.
 - **Former players in coaching.** Players from your career can come back as assistants and then head coaches. They move up faster than other assistants, and their old school rates them well above an equal candidate. Anyone who played for you can be hired onto your staff. The odds are `maybeAlum`, `fit` and `seasoned` in `src/career/coaches.ts`.
-- **Names.** Generated players and coaches never share a name within a career. Each recruiting class has a few sons of former players and coaches (Jr., III or IV) who favor their father's school. Fathers are always invented people.
+- **Names.** No generated player or coach shares a name with another one, or with a real player, for as long as a career runs. The tests check 120 classes in a row. Overseas names start coming back as "II" after about 90 years. Each recruiting class has a few sons of former players and coaches (Jr., III or IV) who favor their father's school. Their fathers are invented or come from your own career. Real prospects with fathers who played have their real ones.
 - **Storylines.** About 30 kinds of running story follow what happens in your career: streaks, breakout years, award races, sons, homecomings, former players across the floor. The news, the social feed and The Late Shift, the Monday radio show under News, all draw from them. No line is published twice in a career.
 - **Player stats.** Roster and player pages switch between per game, shooting splits, totals and advanced numbers. Box plus-minus follows the published BPM 2.0 method: points per 100 possessions above an average player, scaled so a team's players add up to its schedule-adjusted margin. The average here is Division I. Seasons finished before version 2.5 have averages only.
 - **Injuries.** Nineteen types. The medical grade is mostly the head athletic trainer and partly the assistants. It sets how long players are out, how tight the estimate is and how much a serious injury takes away. Playing hurt lowers ability that night, risks something worse, and can cost speed and durability for good.
@@ -279,6 +288,7 @@ This is an unofficial fan project. School names are used to identify teams, and 
 - Motion: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. BVH conversion by Bruce Hahne
 - Body: MakeHuman base mesh, shape targets and weights, CC0
 - Season data: sportsdataverse/hoopR-mbb-data, CC BY 4.0
+- Recruit rankings: ESPN, read January 2, 2027
 - Voices: Kokoro-82M, Apache 2.0, through kokoro-onnx and kokoro-js
 - Instruments: GeneralUser GS by S. Christian Collins
 - Coach records and histories: Wikipedia contributors, CC BY-SA 4.0
