@@ -1,7 +1,7 @@
 /** Bundled data plus user imports. Everything that enters the game passes a check here first. */
 import teamsJson from './teams365.json';
 import arenasJson from './arenas.json';
-import { POSITIONS, type ConferenceInfo, type Pos, type RecruitRow, type RosterRow, type RostersFile, type SeasonFile, type TeamInfo, type TeamsFile } from './types';
+import { POSITIONS, type ConferenceInfo, type Pos, type RecruitRow, type RecruitsFile, type RosterRow, type RostersFile, type SeasonFile, type TeamInfo, type TeamsFile } from './types';
 import { generateRoster } from './generator';
 import { BASE, HEIGHT, WEIGHT, fitOvr } from '../sim/ratings';
 import { Rng, hashSeed } from '../lib/rng';
@@ -30,7 +30,13 @@ export async function loadRosters(real: boolean, seed: number, name?: (tid: numb
   return TEAMS.map((t) => { const r = mine?.[t.id] ?? base[t.id] ?? []; return r.length >= 8 ? r : [...r, ...made(t).slice(0, 13 - r.length)]; });
 }
 export async function loadSeason(): Promise<SeasonFile> { return (await import('./season.json')).default as unknown as SeasonFile; }
-export async function loadRecruits(): Promise<RecruitRow[]> { const base = ((await import('./recruits.json')).default as unknown as { recruits: RecruitRow[] }).recruits; return (read(KEY_P) as RecruitRow[] | null) ?? base; }
+/** First and last bundled recruiting class, and where they came from. */
+export const REAL_CLASSES = [2027, 2029]; export const RECRUIT_NOTE = 'Recruit rankings from ESPN, January 2, 2027.';
+/** Your imported prospects if there are any, otherwise the bundled classes in rank order. */
+export async function loadRecruits(): Promise<RecruitRow[]> {
+  const mine = read(KEY_P) as RecruitRow[] | null; if (mine) return mine; const f = (await import('./recruits.json')).default as unknown as RecruitsFile; const school = new Map(TEAMS.map((t) => [t.espn, t.name]));
+  return Object.entries(f.classes).flatMap(([c, rows]) => rows.map(([name, pos, home, ht, wt, stars, to, dad], i): RecruitRow => ({ class: Number(c), name, pos, stars: stars as 3, home, rank: i + 1, ...(ht ? { ht } : {}), ...(wt ? { wt } : {}), ...(school.has(to) ? { committed: school.get(to)! } : {}), ...(dad && school.has(dad[1]) ? { father: { name: dad[0], school: school.get(dad[1])!, from: dad[2], to: dad[3] } } : {}) })));
+}
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const byName = new Map<string, TeamInfo>(); for (const t of TEAMS) for (const k of [t.name, t.short, t.abbr, `${t.name} ${t.mascot}`]) if (!byName.has(norm(k))) byName.set(norm(k), t);

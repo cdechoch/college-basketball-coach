@@ -40,8 +40,13 @@ export interface TeamsFile { season: number; /** Last day with real results. */ 
 export interface RostersFile { season: number; source: string; rosters: RosterRow[][] }
 export interface SeasonFile { season: number; source: string; asOf: string; others: string[]; games: GameRow[]; /** Per team: 15 season totals, then 15 for its opponents. */ stats?: (number[] | null)[] }
 
-/** Optional real recruits. Drop rows into src/data/recruits.json or import them in the app. */
+/** A real recruit, from src/data/recruits.json or a file imported in the app. */
 export interface RecruitRow {
   class: number; name: string; pos: Pos; stars: 1 | 2 | 3 | 4 | 5; home: string;
   ht?: number; wt?: number; rank?: number; rating?: number; pot?: 'A' | 'B' | 'C' | 'D' | 'F'; committed?: string; source?: string;
+  /** A father who played in college: his name, his school, and the first and last seasons he played there (ending years). */
+  father?: { name: string; school: string; from: number; to: number };
 }
+/** One bundled prospect. The file lists each class in rank order; `columns` there names the fields. */
+export type ProspectRow = [string, Pos, string, number, number, number, number, [string, number, number, number]?];
+export interface RecruitsFile { source: string; asOf: string; classes: Record<string, ProspectRow[]> }
