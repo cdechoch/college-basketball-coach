@@ -1,8 +1,9 @@
 /** Portraits: a photo the person loaded, a drawn face for invented people, or an initials card for real ones. */
-import { memo, useState } from 'react';
+import { memo, useState, useSyncExternalStore } from 'react';
 import { TEAMS } from '../data/loader';
 import type { CoachRec, GameState, Player } from '../career/types';
 import type { Kin } from '../data/generator';
+import { customVersion, onCustom } from '../career/custom';
 import { HAIR, SKIN, lookOf, type Look } from '../career/look';
 import { ageOf, isRealCoach } from '../career/coaches';
 import { isReal } from '../career/media';
@@ -40,7 +41,7 @@ function Hair({ l, c, top, cw, age }: { l: Look; c: string; top: number; cw: num
 }
 /** A drawn head and shoulders on a 100 by 100 field. */
 export const Drawn = memo(function Drawn({ name, home, kin, age = 20, wear, color, alt, num }: { name: string; home?: string; kin?: Kin; age?: number; wear: Wear; color: string; alt: string; num?: number }) {
-  const l = lookOf(name, home, kin); const skin = SKIN[l.tone]; const shade = mix(skin, l.tone > 5 ? '#1c0f08' : '#8a4a2a', 0.26), glow = mix(skin, '#ffffff', 0.16), lip = mix(skin, l.tone > 5 ? '#5a2020' : '#b04a45', l.tone > 5 ? 0.32 : 0.38); const grey = age > 40 ? Math.min(0.88, (age - 40) / 26 + (l.hue % 3) * 0.05) : 0; const hair = mix(HAIR[l.hue], '#b9b7b3', grey); const brow = mix(mix(HAIR[l.hue], '#b9b7b3', grey * 0.6), skin, 0.12);
+  useSyncExternalStore(onCustom, customVersion); const l = lookOf(name, home, kin); const skin = SKIN[l.tone]; const shade = mix(skin, l.tone > 5 ? '#1c0f08' : '#8a4a2a', 0.26), glow = mix(skin, '#ffffff', 0.16), lip = mix(skin, l.tone > 5 ? '#5a2020' : '#b04a45', l.tone > 5 ? 0.32 : 0.38); const grey = age > 40 ? Math.min(0.88, (age - 40) / 26 + (l.hue % 3) * 0.05) : 0; const hair = mix(HAIR[l.hue], '#b9b7b3', grey); const brow = mix(mix(HAIR[l.hue], '#b9b7b3', grey * 0.6), skin, 0.12);
   const old = wear === 'coach'; const cw = 16.6 + l.cheek * 0.8, jw = 9.4 + l.jaw * 1.05, top = 20.5, chin = 64.6 + l.chin * 0.9; const back = mix(mix(color, '#e9e6df', 0.62), '#ffffff', 0.18); const trim = far(color, alt) > 110 ? alt : onColor(color) === '#ffffff' ? '#f4f1ea' : '#1b1d21'; const look: Look = old && age > 34 ? { ...l, cut: age > 50 && l.tex !== 2 && ['messy', 'long', 'knot', 'curls'].includes(l.cut) ? 'part' : age > 38 && ['twists', 'locs', 'braids', 'afro', 'knot', 'long'].includes(l.cut) ? (l.tex === 2 ? (l.jaw % 2 ? 'bald' : 'fade') : 'crew') : l.cut } : l;
   const head = `M50 ${top}C${50 + cw * 0.72} ${top} ${50 + cw} ${top + 9} ${50 + cw} 40C${50 + cw} 49 ${50 + jw + 3} 56 ${50 + jw * 0.72} ${chin - 3}Q${50 + jw * 0.36} ${chin} 50 ${chin}Q${50 - jw * 0.36} ${chin} ${50 - jw * 0.72} ${chin - 3}C${50 - jw - 3} 56 ${50 - cw} 49 ${50 - cw} 40C${50 - cw} ${top + 9} ${50 - cw * 0.72} ${top} 50 ${top}Z`;
   const ex = 7.2 + l.gap * 0.5, ey = 42.6, ew = 3.5 + (l.eye % 2) * 0.3, eh = [1.7, 2, 1.45, 1.85][l.eye]; const nw = 2.5 + l.nose * 0.42; const ny = 51.4; const my = 57.4 + l.chin * 0.3, mw = 5 + (l.smile % 2) * 0.9; const curve = 0.7 + l.smile * 0.55; const lipH = 1.1 + l.lip * 0.35; const bigNeck = 7.6 + (old ? 0.6 : 0.2) * l.jaw * 0.5;
