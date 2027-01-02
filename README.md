@@ -11,7 +11,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # typecheck, then write dist/
 npm run preview    # serve the production build
-npm test           # 73 tests, about two minutes
+npm test           # 85 tests, about two and a half minutes
 ```
 
 ## Put it on GitHub Pages
@@ -66,7 +66,15 @@ src/
     FullBasketballSim.ts       live 5-on-5 with Rapier physics
     CourtBuilder.ts            floor, glass, 16-sphere rims, nets
     CourtGeometry.ts
-    HumanoidMesh.ts            player rigs and poses
+    Moves.ts                   every finish, jumper and dribble move, and when each is used
+    Crowd.ts                   fans and benches
+    assets/                    body, motion and crowd files, built by tools/
+    rig/
+      Animator.ts              blending, planted feet, hands, reactions
+      Motion.ts                captured clips
+      Figure.ts BodyModel.ts   skeleton, mesh and build
+      Skin.ts Ink.ts Hair.ts Kit.ts  skin, tattoos, hair and uniforms, painted in code
+      Style.ts Preview.ts      one look per player, and the model on his page
     CourtAudio.ts              Web Audio effects
     BroadcastView.ts           Three.js scene, crowd, cameras
     ratings.ts
@@ -89,10 +97,11 @@ src/
     names.ts                   the name book that never repeats, and sons of former players
     stories.ts  storyLines.ts  running storylines and the weekly radio show, and their text
     advanced.ts                box plus-minus, shooting splits, season totals
-    look.ts                    what an invented person looks like
+    look.ts  custom.ts         what a player looks like, and looks you set by hand
     calendar.ts  mail.ts  save.ts  store.ts  types.ts
   components/                  one file per screen, plus shared pieces in ui.tsx
 tests/
+tools/                         turns open body and motion files into src/sim/assets
 ```
 
 ## How the two engines stay in step
@@ -101,16 +110,38 @@ tests/
 
 Measured on a two-core cloud machine:
 
-| Per team, per game | Headless (5,471 games) | Live 3D (16 games) |
+| Per team, per game | Headless (5,471 games) | Live 3D (24 games) |
 |---|---|---|
-| Points | 74.8 | 76.2 |
-| Possessions | 68.2 | 69.7 |
-| Three-point percentage | 34.5 | 35.1 |
-| Free throws attempted | 20.2 | 21.5 |
+| Points | 74.8 | 74.0 |
+| Possessions | 68.2 | 69.4 |
+| Three-point percentage | 34.5 | 32.5 |
+| Free throws attempted | 20.2 | 21.7 |
 
 A full regular season (5,692 games in the test) takes under a second. League tournaments, the NCAA Tournament, the NIT and the Crown bring a year to about 6,100 games.
 
-In the live game, the formula decides make or miss at release. The solver then launches a real ball at the center of the rim or at the iron, and the scoreboard only counts a ball that physically drops through.
+In the live game, the formula decides make or miss when the shooter gathers the ball. The finish is picked after that, so a windmill and a layup count the same. The solver then launches a real ball at the center of the rim or at the iron, and the scoreboard only counts a ball that physically drops through.
+
+## Players and motion
+
+Everyone on the floor is one body bent to fit: height, weight, arm length, build and face come from the roster and the player's name. Skin, hair, beards, tattoos, sleeves, socks, shoes and uniforms are painted in code, so nothing is downloaded and no real person's tattoos or likeness are copied.
+
+- **Motion.** 38 captured clips for walking, running, sliding, dribbling, shooting, laying it up, jumping, stumbling, falling and celebrating. They are mixed by speed and direction. When one motion gives way to another, the old pose fades out over a few frames instead of cutting.
+- **Feet** stay where they land, and the leg bends to fit.
+- **Hands** reach for the real ball, the rim, or the man in front. No joint may turn faster than a person can turn it.
+- **Moves.** Crossovers, between the legs, behind the back, hesitations and spins come from the ball-handling rating. A beaten defender freezes, stumbles or, now and then, falls. Dunks need the rating and the reach.
+- **Contact.** Each body has its player's weight. Bumps push both men and show in how they lean.
+- **Dunks have no captured clip.** The legs are captured jumps and the arms are solved to the rim.
+
+Real players start with an invented look. Open a player, then Open his 3D look, to set skin, hair, beard, headband, sleeves, tattoos and shooting hand. Those choices stay in that browser.
+
+To rebuild the files in `src/sim/assets`, get the MakeHuman repository and the CMU clips named in `tools/clips.py`, then:
+
+```bash
+pip install numpy scipy && npm install --no-save meshoptimizer
+MH_DATA=path/to/makehuman/makehuman/data python tools/make_body.py
+BVH_DIR=path/to/bvh python tools/make_motion.py
+MH_DATA=path/to/makehuman/makehuman/data python tools/make_fan.py
+```
 
 ## Broadcast
 
@@ -245,6 +276,8 @@ This is an unofficial fan project. School names are used to identify teams, and 
 
 ## Credits
 
+- Motion: the data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. BVH conversion by Bruce Hahne
+- Body: MakeHuman base mesh, shape targets and weights, CC0
 - Season data: sportsdataverse/hoopR-mbb-data, CC BY 4.0
 - Voices: Kokoro-82M, Apache 2.0, through kokoro-onnx and kokoro-js
 - Instruments: GeneralUser GS by S. Christian Collins
